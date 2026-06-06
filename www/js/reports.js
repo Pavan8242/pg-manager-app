@@ -19,15 +19,18 @@ const Reports = (() => {
     document.getElementById('rptFeeFrom').value  = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
     document.getElementById('rptFeeTo').value    = DB.today();
     document.getElementById('rptAttMonth').value = DB.thisMonth();
+    document.getElementById('rptExpenseMonth').value = DB.thisMonth();
   }
 
   function switchTab(name) {
-    ['students','fees','pending','attendance','results'].forEach(t => {
+    ['students','staff','fees','expenses','pending','attendance','results'].forEach(t => {
       document.getElementById('rptPanel_' + t).style.display = t === name ? 'block' : 'none';
       document.getElementById('rptTab_' + t).classList.toggle('active', t === name);
     });
     if (name === 'students')   renderStudents();
+    if (name === 'staff')      renderStaff();
     if (name === 'fees')       renderFees();
+    if (name === 'expenses')   renderExpenses();
     if (name === 'pending')    renderPending();
     if (name === 'results')    renderResults();
   }
@@ -51,6 +54,31 @@ const Reports = (() => {
         </table>
       </div>
       <div class="text-right text-sm text-muted mt-8">Total: ${students.length} students</div>`;
+  }
+
+  function renderStaff() {
+    const staff = DB.getStaff();
+    const el = document.getElementById('rptStaffTable');
+    if (!staff.length) { el.innerHTML = _empty('No staff found'); return; }
+    const payroll = staff.reduce((sum, item) => sum + Number(item.salary || 0), 0);
+    el.innerHTML = `
+      <div class="stat-card orange" style="margin-bottom:12px;">
+        <div class="stat-label">Monthly Payroll</div>
+        <div class="stat-value">&#8377;${payroll.toLocaleString('en-IN')}</div>
+      </div>
+      <div class="table-wrap">
+        <table class="report-table">
+          <thead><tr><th>Name</th><th>Type</th><th>Designation</th><th>Salary</th><th>Mobile</th><th>Joining</th></tr></thead>
+          <tbody>${staff.map(item => `<tr>
+            <td>${item.name}</td>
+            <td>${item.staffType}</td>
+            <td>${item.designation}</td>
+            <td>&#8377;${Number(item.salary || 0).toLocaleString('en-IN')}</td>
+            <td>${item.mobile || '—'}</td>
+            <td>${DB.fmtDate(item.joinDate)}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>`;
   }
 
   // ── Fees Report ───────────────────────────────────────────
@@ -81,6 +109,33 @@ const Reports = (() => {
               <td>${f.receiptNo || '—'}</td>
             </tr>`;
           }).join('')}</tbody>
+        </table>
+      </div>`;
+  }
+
+  function renderExpenses() {
+    const month = document.getElementById('rptExpenseMonth').value || DB.thisMonth();
+    const rows = DB.getExpenses().filter(item => item.date.startsWith(month));
+    const el = document.getElementById('rptExpenseTable');
+    if (!rows.length) { el.innerHTML = _empty('No expense records for this month'); return; }
+    const income = rows.filter(item => item.type === 'income').reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const expense = rows.filter(item => item.type === 'expense').reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    el.innerHTML = `
+      <div class="stat-grid">
+        <div class="stat-card green"><div class="stat-label">Income</div><div class="stat-value">&#8377;${income.toLocaleString('en-IN')}</div></div>
+        <div class="stat-card red"><div class="stat-label">Expense</div><div class="stat-value">&#8377;${expense.toLocaleString('en-IN')}</div></div>
+      </div>
+      <div class="table-wrap">
+        <table class="report-table">
+          <thead><tr><th>Date</th><th>Type</th><th>Title</th><th>Category</th><th>Amount</th><th>Mode</th></tr></thead>
+          <tbody>${rows.map(item => `<tr>
+            <td>${DB.fmtDate(item.date)}</td>
+            <td>${item.type}</td>
+            <td>${item.title}</td>
+            <td>${item.category}</td>
+            <td style="color:${item.type === 'income' ? 'var(--success)' : 'var(--danger)'}">&#8377;${Number(item.amount).toLocaleString('en-IN')}</td>
+            <td>${item.paymentMode || '—'}</td>
+          </tr>`).join('')}</tbody>
         </table>
       </div>`;
   }
@@ -268,10 +323,16 @@ const Reports = (() => {
 
     if (type === 'students') {
       filename = 'students.csv';
-      rows.push(['Name','Class','Roll No','DOB','Parent','Mobile','Admission']);
+      rows.push(['Name','PEN','Class','Roll No','Gender','DOB','Aadhaar','Parent','Father','Mother','Guardian','Mobile','Category','Minority','Disability','BPL','Scholarship','Medium','Admission','Address']);
       students.forEach(s => {
         const c = classes.find(c => c.id === s.classId);
-        rows.push([s.name, c ? c.displayName : '', s.rollNo||'', s.dob||'', s.parentName, s.mobile, s.admissionDate||'']);
+        rows.push([s.name, s.pen||'', c ? c.displayName : '', s.rollNo||'', s.gender||'', s.dob||'', s.aadhaar||'', s.parentName, s.fatherName||'', s.motherName||'', s.guardianName||'', s.mobile, s.socialCategory||'', s.minority||'', s.disability||'', s.bpl||'', s.scholarship||'', s.medium||'', s.admissionDate||'', s.address||'']);
+      });
+    } else if (type === 'staff') {
+      filename = 'staff.csv';
+      rows.push(['Name','Type','Designation','Salary','Mobile','Email','Qualification','Joining Date','Aadhaar','Bank Account','Address']);
+      DB.getStaff().forEach(item => {
+        rows.push([item.name, item.staffType, item.designation, item.salary||0, item.mobile||'', item.email||'', item.qualification||'', item.joinDate||'', item.aadhaar||'', item.bankAccount||'', item.address||'']);
       });
     } else if (type === 'fees') {
       filename = 'fees.csv';
@@ -305,6 +366,12 @@ const Reports = (() => {
         const pct = max > 0 ? Math.round(m.obtained / max * 100) : 0;
         rows.push([s ? s.name : '', c ? c.displayName : '', e ? e.name : '', m.subject, m.obtained, max, pct + '%', DB.getGrade(pct).g, m.obtained >= (e ? e.passMark : 35) ? 'Pass' : 'Fail']);
       });
+    } else if (type === 'expenses') {
+      filename = 'expenses.csv';
+      rows.push(['Date','Type','Title','Category','Amount','Payment Mode','Vendor','Receipt','Note']);
+      DB.getExpenses().forEach(item => {
+        rows.push([item.date, item.type, item.title, item.category, item.amount, item.paymentMode||'', item.vendor||'', item.receiptNo||'', item.note||'']);
+      });
     }
 
     if (rows.length <= 1) { App.toast('No data to export'); return; }
@@ -321,6 +388,6 @@ const Reports = (() => {
     return `<div class="empty"><div class="empty-sub">${msg}</div></div>`;
   }
 
-  return { init, switchTab, renderStudents, renderFees, renderPending, renderAttendance, renderResults, printCard, exportCSV };
+  return { init, switchTab, renderStudents, renderStaff, renderFees, renderExpenses, renderPending, renderAttendance, renderResults, printCard, exportCSV };
 
 })();

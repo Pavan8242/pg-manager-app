@@ -52,8 +52,7 @@ const DB = (() => {
   }
 
   function deleteSchool(id) {
-    // Remove all school-specific data
-    ['classes','students','feeStructure','fees','attendance','exams','marks'].forEach(k => {
+    ['classes','students','staff','feeStructure','fees','expenses','attendance','staffAttendance','exams','marks'].forEach(k => {
       localStorage.removeItem(id + '_' + k);
     });
     saveSchools(getSchools().filter(s => s.id !== id));
@@ -115,6 +114,30 @@ const DB = (() => {
   }
 
   // ============================================================
+  // STAFF
+  // ============================================================
+  function getStaff()      { return get('staff'); }
+  function getStaffById(id){ return get('staff').find(s => s.id === id) || null; }
+
+  function addStaff(data) {
+    const list = getStaff();
+    const item = { id: uid(), ...data };
+    list.push(item);
+    set('staff', list);
+    return item;
+  }
+
+  function updateStaff(id, data) {
+    const list = getStaff();
+    const idx = list.findIndex(s => s.id === id);
+    if (idx > -1) { list[idx] = { ...list[idx], ...data }; set('staff', list); }
+  }
+
+  function deleteStaff(id) {
+    set('staff', getStaff().filter(s => s.id !== id));
+  }
+
+  // ============================================================
   // FEE STRUCTURE
   // ============================================================
   function getFeeStructure()            { return get('feeStructure'); }
@@ -149,6 +172,30 @@ const DB = (() => {
   function deleteFee(id) { set('fees', getFees().filter(f => f.id !== id)); }
 
   // ============================================================
+  // EXPENSES / INCOME
+  // ============================================================
+  function getExpenses()       { return get('expenses'); }
+  function getExpenseById(id)  { return get('expenses').find(e => e.id === id) || null; }
+
+  function addExpense(data) {
+    const list = getExpenses();
+    const item = { id: uid(), ...data };
+    list.push(item);
+    set('expenses', list);
+    return item;
+  }
+
+  function updateExpense(id, data) {
+    const list = getExpenses();
+    const idx = list.findIndex(e => e.id === id);
+    if (idx > -1) { list[idx] = { ...list[idx], ...data }; set('expenses', list); }
+  }
+
+  function deleteExpense(id) {
+    set('expenses', getExpenses().filter(e => e.id !== id));
+  }
+
+  // ============================================================
   // ATTENDANCE
   // ============================================================
   function getAttendance()                   { return get('attendance'); }
@@ -161,6 +208,18 @@ const DB = (() => {
     const item = { classId, date, records };
     if (idx > -1) list[idx] = item; else list.push(item);
     set('attendance', list);
+  }
+
+  // ── Staff Attendance ──────────────────────────────────────
+  function getStaffAttendance()    { return get('staffAttendance'); }
+  function getStaffAttByDate(date) { return get('staffAttendance').find(a => a.date === date) || null; }
+
+  function saveStaffAttendance(date, records) {
+    const list = getStaffAttendance();
+    const idx  = list.findIndex(a => a.date === date);
+    const item = { date, records };
+    if (idx > -1) list[idx] = item; else list.push(item);
+    set('staffAttendance', list);
   }
 
   // ============================================================
@@ -220,7 +279,7 @@ const DB = (() => {
     const data    = { version: 1, exportedAt: new Date().toISOString(), schools, schoolData: {} };
     schools.forEach(s => {
       data.schoolData[s.id] = {};
-      ['classes','students','feeStructure','fees','attendance','exams','marks'].forEach(k => {
+      ['classes','students','staff','feeStructure','fees','expenses','attendance','staffAttendance','exams','marks'].forEach(k => {
         data.schoolData[s.id][k] = JSON.parse(localStorage.getItem(s.id + '_' + k)) || [];
       });
     });
@@ -255,9 +314,12 @@ const DB = (() => {
     getSchools, saveSchools, addSchool, updateSchool, deleteSchool,
     getClasses, getClassById, addClass, updateClass, deleteClass,
     getStudents, getStudentById, getStudentsByClass, addStudent, updateStudent, deleteStudent,
+    getStaff, getStaffById, addStaff, updateStaff, deleteStaff,
     getFeeStructure, getFeeStructureByClass, addFeeStructure, deleteFeeStructure,
     getFees, getFeesByStudent, addFee, deleteFee,
+    getExpenses, getExpenseById, addExpense, updateExpense, deleteExpense,
     getAttendance, getAttByClassDate, getAttByClassMonth, saveAttendance,
+    getStaffAttendance, getStaffAttByDate, saveStaffAttendance,
     getExams, getExamById, getExamsByClass, addExam, updateExam, deleteExam, copyExam,
     getMarks, getMarksByExam, getMarksByStudentExam, saveMark, deleteMark,
     exportBackup, importBackup,

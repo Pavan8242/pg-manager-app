@@ -51,7 +51,8 @@ const Exams = (() => {
     const input = document.getElementById('examSubjectInput');
     const name  = input.value.trim();
     if (!name) return;
-    if (_subjectList.includes(name)) { App.toast('Subject already added'); return; }
+    if (name.length < 2) { App.toast('Enter a valid subject name'); return; }
+    if (_subjectList.some(subject => subject.toLowerCase() === name.toLowerCase())) { App.toast('Subject already added'); return; }
     _subjectList.push(name);
     input.value = '';
     _renderSubjectTags();
@@ -76,6 +77,8 @@ const Exams = (() => {
 
     if (!classId || !name) { App.toast('Fill class and exam name'); return; }
     if (!_subjectList.length) { App.toast('Add at least one subject'); return; }
+    if (!Number.isFinite(maxMark) || maxMark <= 0) { App.toast('Enter a valid max mark'); return; }
+    if (!Number.isFinite(passMark) || passMark < 0) { App.toast('Enter a valid pass mark'); return; }
     if (passMark >= maxMark) { App.toast('Pass mark must be less than max mark'); return; }
 
     DB.addExam({ classId, name, type, maxMark, passMark, subjects: [..._subjectList] });
@@ -140,15 +143,22 @@ const Exams = (() => {
     const examId   = document.getElementById('marksSheet').dataset.examId;
     const exam     = DB.getExamById(examId);
     const students = DB.getStudentsByClass(exam.classId);
+    let invalid = false;
 
     students.forEach(s => {
       exam.subjects.forEach(sub => {
         const input = document.getElementById('mark_' + s.id + '_' + sub.replace(/\s/g,'_'));
         if (!input || input.value === '') return;
-        DB.saveMark({ studentId: s.id, examId, subject: sub, obtained: Number(input.value) });
+        const obtained = Number(input.value);
+        if (!Number.isFinite(obtained) || obtained < 0 || obtained > exam.maxMark) {
+          invalid = true;
+          return;
+        }
+        DB.saveMark({ studentId: s.id, examId, subject: sub, obtained });
       });
     });
 
+    if (invalid) { App.toast('Marks must be between 0 and max marks'); return; }
     App.closeSheet('marksSheet');
     App.toast('Marks saved ✅');
   }

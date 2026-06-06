@@ -17,8 +17,20 @@
   <div class="login-title">School Manager</div>
   <div class="login-sub">Fully offline school management</div>
 
+  <div class="login-card" id="panelStart">
+    <div class="login-card-title">Welcome</div>
+    <div class="login-card-sub">Choose login or create your school setup</div>
+    <button class="btn btn-primary" onclick="Auth.showLogin()">Login</button>
+    <button class="btn btn-outline mt-12" onclick="Auth.showSetup()">Create School</button>
+  </div>
+
   <!-- SETUP PANEL (first launch) -->
   <div class="login-card" id="panelSetup" style="display:none;">
+    <div class="photo-upload school-logo-upload" onclick="document.getElementById('setupSchoolLogoInput').click()">
+      <img id="setupSchoolLogoPreview" src="" style="display:none;" alt="School logo preview">
+      <span id="setupSchoolLogoPlaceholder" class="photo-placeholder">Logo</span>
+    </div>
+    <input type="file" id="setupSchoolLogoInput" accept="image/*" style="display:none;" onchange="Auth.previewSetupLogo(event)">
     <div class="login-card-title">Welcome! 👋</div>
     <div class="login-card-sub">Set up your school — one time only</div>
     <div class="form-group">
@@ -103,18 +115,31 @@
 
   <!-- TOP BAR -->
   <div class="topbar">
-    <div class="topbar-title" id="topbarTitle">Dashboard</div>
-    <button class="topbar-logout-btn" onclick="Auth.logout()" title="Logout">
+    <div class="topbar-logo" id="topbarHomeLogo" title="Home">
+      <img id="topbarHomeLogoImg" src="img/logo.png" alt="School logo">
+    </div>
+    <button class="topbar-back-btn" id="topbarBackBtn" onclick="App.goBack()" title="Back" aria-label="Back">
       <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4M16 17l5-5-5-5M21 12H9"/>
+        <path d="M15 18l-6-6 6-6"/>
       </svg>
-      Logout
+    </button>
+    <div class="topbar-title-wrap">
+      <div class="topbar-title" id="topbarTitle">School Manager</div>
+      <div class="topbar-subtitle" id="topbarSubtitle">Dashboard</div>
+    </div>
+    <button class="topbar-menu-btn" onclick="App.openMenu()" title="Menu" aria-label="Menu">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+        <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+      </svg>
     </button>
   </div>
 
   <!-- ── DASHBOARD ── -->
   <div id="page-dashboard" class="page-content">
     <div class="welcome-card">
+      <div class="welcome-logo" id="dashSchoolLogoWrap" style="display:none;">
+        <img id="dashSchoolLogo" src="" alt="School logo">
+      </div>
       <div class="welcome-name" id="dashSchoolName"></div>
       <div class="welcome-date" id="dashDate"></div>
     </div>
@@ -139,6 +164,16 @@
         <div class="stat-label">Pending</div>
         <div class="stat-value" id="statPending">₹0</div>
       </div>
+      <div class="stat-card">
+        <div class="stat-icon">🧑‍🏫</div>
+        <div class="stat-label">Staff</div>
+        <div class="stat-value" id="statStaff">0</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-icon">🧾</div>
+        <div class="stat-label">Expenses</div>
+        <div class="stat-value" id="statExpenses">₹0</div>
+      </div>
     </div>
     <div class="section-header"><div class="section-title">Quick Actions</div></div>
     <div class="qa-grid">
@@ -146,10 +181,16 @@
         <span class="qa-icon">🏫</span><span class="qa-label">Classes</span>
       </button>
       <button class="qa-btn" onclick="App.navTo('students')">
-        <span class="qa-icon">👤</span><span class="qa-label">Students</span>
+        <span class="qa-icon">🧑‍🎓</span><span class="qa-label">Students</span>
+      </button>
+      <button class="qa-btn" onclick="App.navTo('staff')">
+        <span class="qa-icon">🧑‍🏫</span><span class="qa-label">Staff</span>
       </button>
       <button class="qa-btn" onclick="App.navTo('fees')">
         <span class="qa-icon">💰</span><span class="qa-label">Collect Fee</span>
+      </button>
+      <button class="qa-btn" onclick="App.navTo('expenses')">
+        <span class="qa-icon">🧾</span><span class="qa-label">Expenses</span>
       </button>
       <button class="qa-btn" onclick="App.navTo('attendance')">
         <span class="qa-icon">📋</span><span class="qa-label">Attendance</span>
@@ -186,6 +227,33 @@
     <div id="studentList"></div>
   </div>
 
+  <!-- STAFF -->
+  <div id="page-staff" class="page-content" style="display:none;">
+    <div class="section-header">
+      <div class="section-title">Staff</div>
+      <button class="btn btn-primary btn-sm" onclick="Staff.openAdd()">+ Add Staff</button>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card">
+        <div class="stat-label">Total Staff</div>
+        <div class="stat-value" id="staffStatTotal">0</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-label">Teachers</div>
+        <div class="stat-value" id="staffStatTeachers">0</div>
+      </div>
+      <div class="stat-card orange">
+        <div class="stat-label">Monthly Payroll</div>
+        <div class="stat-value" id="staffStatPayroll">₹0</div>
+      </div>
+    </div>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      <input type="text" class="search-input" id="staffSearch" placeholder="Search staff..." oninput="Staff.render()">
+    </div>
+    <div id="staffList"></div>
+  </div>
+
   <!-- ── FEES ── -->
   <div id="page-fees" class="page-content" style="display:none;">
     <div class="section-header">
@@ -212,25 +280,89 @@
     <div id="feeList"></div>
   </div>
 
+  <!-- EXPENSES -->
+  <div id="page-expenses" class="page-content" style="display:none;">
+    <div class="section-header">
+      <div class="section-title">Expenses</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-outline btn-sm" onclick="Expenses.openAdd('income')">+ Income</button>
+        <button class="btn btn-primary btn-sm" onclick="Expenses.openAdd('expense')">+ Expense</button>
+      </div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-card green">
+        <div class="stat-label">Income</div>
+        <div class="stat-value" id="expenseStatIncome">₹0</div>
+      </div>
+      <div class="stat-card red">
+        <div class="stat-label">Expense</div>
+        <div class="stat-value" id="expenseStatExpense">₹0</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Balance</div>
+        <div class="stat-value" id="expenseStatBalance">₹0</div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="form-group">
+        <label>Month</label>
+        <input type="month" class="form-control" id="expenseMonth" onchange="Expenses.onFilterChange()">
+      </div>
+      <div class="form-group mb-0">
+        <label>Category</label>
+        <select class="form-control" id="expenseCategoryFilter" onchange="Expenses.onFilterChange()"></select>
+      </div>
+    </div>
+    <div class="section-header">
+      <div class="section-title">Budgets</div>
+      <button class="btn btn-outline btn-sm" onclick="Expenses.openAdd('budget')">Set Budget</button>
+    </div>
+    <div id="expenseBudgetList"></div>
+    <div id="expenseList"></div>
+  </div>
+
   <!-- ── ATTENDANCE ── -->
   <div id="page-attendance" class="page-content" style="display:none;">
     <div class="section-header"><div class="section-title">Attendance</div></div>
-    <div class="card">
-      <div class="form-group">
-        <label>Date</label>
-        <input type="date" class="form-control" id="attDate" onchange="Attendance.load()">
-      </div>
-      <div class="form-group" style="margin-bottom:8px;">
-        <label>Class</label>
-        <select class="form-control" id="attClassSelect" onchange="Attendance.load()">
-          <option value="">-- Select Class --</option>
-        </select>
-      </div>
-      <button class="btn btn-outline btn-sm" onclick="Attendance.markAll()">✅ Mark All Present</button>
+    <div class="tab-row">
+      <button class="tab-btn active" id="attTab_students" onclick="Attendance.switchTab('students')">Students</button>
+      <button class="tab-btn" id="attTab_staff" onclick="Attendance.switchTab('staff')">Staff</button>
     </div>
-    <div id="attList"></div>
-    <div id="saveAttBtn" style="display:none;margin-top:8px;">
-      <button class="btn btn-primary" onclick="Attendance.save()">Save Attendance</button>
+
+    <!-- Student Attendance -->
+    <div id="attPanel_students">
+      <div class="card">
+        <div class="form-group">
+          <label>Date</label>
+          <input type="date" class="form-control" id="attDate" onchange="Attendance.load()">
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>Class</label>
+          <select class="form-control" id="attClassSelect" onchange="Attendance.load()">
+            <option value="">-- Select Class --</option>
+          </select>
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="Attendance.markAll()">✅ Mark All Present</button>
+      </div>
+      <div id="attList"></div>
+      <div id="saveAttBtn" style="display:none;margin-top:8px;">
+        <button class="btn btn-primary" onclick="Attendance.save()">Save Attendance</button>
+      </div>
+    </div>
+
+    <!-- Staff Attendance -->
+    <div id="attPanel_staff" style="display:none;">
+      <div class="card">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label>Date</label>
+          <input type="date" class="form-control" id="staffAttDate" onchange="Attendance.loadStaff()">
+        </div>
+        <button class="btn btn-outline btn-sm" onclick="Attendance.markAllStaff()">✅ Mark All Present</button>
+      </div>
+      <div id="staffAttList"></div>
+      <div id="saveStaffAttBtn" style="display:none;margin-top:8px;">
+        <button class="btn btn-primary" onclick="Attendance.saveStaff()">Save Staff Attendance</button>
+      </div>
     </div>
   </div>
 
@@ -248,10 +380,18 @@
     <div class="section-header"><div class="section-title">Reports</div></div>
     <div class="tab-row">
       <button class="tab-btn active" id="rptTab_students" onclick="Reports.switchTab('students')">Students</button>
+      <button class="tab-btn" id="rptTab_staff" onclick="Reports.switchTab('staff')">Staff</button>
       <button class="tab-btn" id="rptTab_fees" onclick="Reports.switchTab('fees')">Fees</button>
+      <button class="tab-btn" id="rptTab_expenses" onclick="Reports.switchTab('expenses')">Expenses</button>
       <button class="tab-btn" id="rptTab_pending" onclick="Reports.switchTab('pending')">Pending</button>
       <button class="tab-btn" id="rptTab_attendance" onclick="Reports.switchTab('attendance')">Attendance</button>
       <button class="tab-btn" id="rptTab_results" onclick="Reports.switchTab('results')">Results</button>
+    </div>
+
+    <!-- Staff Panel -->
+    <div id="rptPanel_staff" style="display:none;">
+      <button class="btn btn-outline btn-sm" style="margin-bottom:12px;" onclick="Reports.exportCSV('staff')">Export CSV</button>
+      <div id="rptStaffTable"></div>
     </div>
 
     <!-- Students Panel -->
@@ -262,6 +402,16 @@
       </div>
       <button class="btn btn-outline btn-sm" style="margin-bottom:12px;" onclick="Reports.exportCSV('students')">⬇ Export CSV</button>
       <div id="rptStudentTable"></div>
+    </div>
+
+    <!-- Expenses Panel -->
+    <div id="rptPanel_expenses" style="display:none;">
+      <div class="card">
+        <div class="form-group" style="margin-bottom:0;"><label>Month</label><input type="month" class="form-control" id="rptExpenseMonth"></div>
+        <button class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="Reports.renderExpenses()">Show</button>
+      </div>
+      <button class="btn btn-outline btn-sm" style="margin-bottom:12px;" onclick="Reports.exportCSV('expenses')">Export CSV</button>
+      <div id="rptExpenseTable"></div>
     </div>
 
     <!-- Fees Panel -->
@@ -308,8 +458,18 @@
 
     <div class="card">
       <div class="text-muted text-xs" style="margin-bottom:4px;">SCHOOL</div>
+      <div class="photo-upload school-logo-upload settings-logo-upload" onclick="document.getElementById('settingsSchoolLogoInput').click()">
+        <img id="settingsSchoolLogoPreview" src="" style="display:none;" alt="School logo preview">
+        <span id="settingsSchoolLogoPlaceholder" class="photo-placeholder">Logo</span>
+      </div>
+      <input type="file" id="settingsSchoolLogoInput" accept="image/*" style="display:none;" onchange="Settings.previewLogo(event)">
+      <div class="form-group">
+        <label>School Name</label>
+        <input type="text" class="form-control" id="settingsSchoolNameInput" placeholder="School name">
+      </div>
       <div class="font-bold" style="font-size:17px;" id="settingsSchoolName"></div>
       <div class="text-sm text-muted mt-8">Username: <span id="settingsUsername"></span></div>
+      <button class="btn btn-primary mt-12" onclick="Settings.updateSchoolProfile()">Save School Profile</button>
     </div>
 
     <div class="card">
@@ -335,6 +495,10 @@
     <div class="card">
       <div class="font-bold" style="margin-bottom:8px;color:var(--danger);">Danger Zone</div>
       <div class="text-sm text-muted" style="margin-bottom:12px;">Permanently delete all data for this school. This cannot be undone.</div>
+      <div class="form-group">
+        <label>Enter Password to Confirm</label>
+        <input type="password" class="form-control" id="settDeletePass" placeholder="Current password">
+      </div>
       <button class="btn btn-danger" onclick="Settings.deleteAllData()">Delete All School Data</button>
     </div>
 
@@ -345,36 +509,45 @@
   </div>
 
   <!-- BOTTOM NAV -->
-  <nav class="bottom-nav">
-    <button class="nav-item active" id="nav-dashboard" onclick="App.navTo('dashboard')">
+  <div class="bottom-nav-wrap">
+  <nav class="bottom-nav" id="bottomNav">
+    <button class="nav-item active" id="nav-dashboard" data-page="dashboard" onclick="App.navTo('dashboard')">
       <svg viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
       Home
     </button>
-    <button class="nav-item" id="nav-classes" onclick="App.navTo('classes')">
-      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
-      Classes
+    <button class="nav-item" id="nav-students" data-page="students" onclick="App.navTo('students')">
+      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+      Students
     </button>
-    <button class="nav-item" id="nav-fees" onclick="App.navTo('fees')">
+    <button class="nav-item" id="nav-fees" data-page="fees" onclick="App.navTo('fees')">
       <svg viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg>
       Fees
     </button>
-    <button class="nav-item" id="nav-attendance" onclick="App.navTo('attendance')">
-      <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="2"/><path d="M9 12l2 2 4-4"/></svg>
-      Attend
-    </button>
-    <button class="nav-item" id="nav-exams" onclick="App.navTo('exams')">
+    <button class="nav-item" id="nav-expenses" data-page="expenses" onclick="App.navTo('expenses')">
       <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
-      Exams
-    </button>
-    <button class="nav-item" id="nav-reports" onclick="App.navTo('reports')">
-      <svg viewBox="0 0 24 24"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
-      Reports
-    </button>
-    <button class="nav-item" id="nav-settings" onclick="App.navTo('settings')">
-      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
-      Settings
+      Expense
     </button>
   </nav>
+  </div>
+
+  <div id="sideMenuBackdrop" onclick="App.closeMenu()"></div>
+  <div class="side-menu" id="sideMenuPanel" onclick="event.stopPropagation()">
+      <div class="side-menu-header">
+        <div>
+          <div class="side-menu-title">Modules</div>
+          <div class="text-sm text-muted">Open school tools</div>
+        </div>
+        <button class="sheet-close" onclick="App.closeMenu()">×</button>
+      </div>
+      <button class="drawer-item" data-page="classes" onclick="App.navTo('classes')">Classes</button>
+      <button class="drawer-item" data-page="staff" onclick="App.navTo('staff')">Staff & Teachers</button>
+      <button class="drawer-item" data-page="attendance" onclick="App.navTo('attendance')">Attendance</button>
+      <button class="drawer-item" data-page="exams" onclick="App.navTo('exams')">Exams & Marks</button>
+      <button class="drawer-item" data-page="reports" onclick="App.navTo('reports')">Reports</button>
+      <button class="drawer-item" data-page="settings" onclick="App.navTo('settings')">Settings</button>
+      <div class="divider"></div>
+      <button class="drawer-item drawer-logout" onclick="Auth.logout()">🚪 Logout</button>
+  </div>
 </div>
 
 <!-- ══════════════════════════════════════════════
@@ -413,10 +586,72 @@
     <div class="form-group"><label>Full Name *</label><input type="text" class="form-control" id="sName" placeholder="Student full name"></div>
     <div class="form-group"><label>Class *</label><select class="form-control" id="sClassId"></select></div>
     <div class="form-group"><label>Roll Number</label><input type="text" class="form-control" id="sRollNo" placeholder="e.g. 01"></div>
+    <div class="form-group"><label>PEN / Student ID</label><input type="text" class="form-control" id="sPen" placeholder="Permanent Education Number"></div>
+    <div class="form-group">
+      <label>Gender</label>
+      <select class="form-control" id="sGender">
+        <option value="">-- Select Gender --</option>
+        <option value="Male">Male</option>
+        <option value="Female">Female</option>
+        <option value="Other">Other</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Blood Group</label>
+      <select class="form-control" id="sBloodGroup">
+        <option value="">-- Select Blood Group --</option>
+        <option>A+</option><option>A-</option>
+        <option>B+</option><option>B-</option>
+        <option>O+</option><option>O-</option>
+        <option>AB+</option><option>AB-</option>
+      </select>
+    </div>
     <div class="form-group"><label>Date of Birth</label><input type="date" class="form-control" id="sDob"></div>
     <div class="form-group"><label>Admission Date</label><input type="date" class="form-control" id="sAdmDate"></div>
+    <div class="form-group"><label>Aadhaar Number</label><input type="tel" class="form-control" id="sAadhaar" placeholder="12-digit Aadhaar"></div>
     <div class="form-group"><label>Parent Name *</label><input type="text" class="form-control" id="sParent" placeholder="Father / Mother name"></div>
+    <div class="form-group"><label>Father Name</label><input type="text" class="form-control" id="sFather" placeholder="Father name"></div>
+    <div class="form-group"><label>Mother Name</label><input type="text" class="form-control" id="sMother" placeholder="Mother name"></div>
+    <div class="form-group"><label>Guardian Name</label><input type="text" class="form-control" id="sGuardian" placeholder="Guardian name"></div>
     <div class="form-group"><label>Parent Mobile *</label><input type="tel" class="form-control" id="sMobile" placeholder="10-digit mobile number"></div>
+    <div class="form-group"><label>Secondary Mobile</label><input type="tel" class="form-control" id="sMobile2" placeholder="Alternate mobile number"></div>
+    <div class="form-group">
+      <label>Social Category</label>
+      <select class="form-control" id="sCategory">
+        <option value="">-- Select Category --</option>
+        <option>General</option>
+        <option>SC</option>
+        <option>ST</option>
+        <option>OBC</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Minority Group</label>
+      <select class="form-control" id="sMinority">
+        <option value="">Not Applicable</option>
+        <option>Muslim</option>
+        <option>Christian</option>
+        <option>Sikh</option>
+        <option>Buddhist</option>
+        <option>Parsi</option>
+        <option>Jain</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Disability</label>
+      <select class="form-control" id="sDisability">
+        <option value="">None</option>
+        <option>Visual Impairment</option>
+        <option>Hearing Impairment</option>
+        <option>Locomotor Disability</option>
+        <option>Intellectual Disability</option>
+        <option>Multiple Disabilities</option>
+      </select>
+    </div>
+    <div class="form-group"><label>BPL</label><select class="form-control" id="sBpl"><option>No</option><option>Yes</option></select></div>
+    <div class="form-group"><label>Scholarship / Benefit</label><select class="form-control" id="sScholarship"><option>No</option><option>Yes</option></select></div>
+    <div class="form-group"><label>Medium of Instruction</label><input type="text" class="form-control" id="sMedium" placeholder="e.g. English, Telugu"></div>
+    <div class="form-group"><label>Address</label><textarea class="form-control" id="sAddress" placeholder="Student address"></textarea></div>
     <button class="btn btn-primary" onclick="Students.save()">Save Student</button>
   </div>
 </div>
@@ -430,6 +665,71 @@
       <button class="sheet-close" onclick="App.closeSheet('profileSheet')">✕</button>
     </div>
     <div id="profileContent"></div>
+  </div>
+</div>
+
+<!-- Staff Sheet -->
+<div class="overlay" id="staffSheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div class="sheet-title" id="staffSheetTitle">Add Staff</div>
+      <button class="sheet-close" onclick="App.closeSheet('staffSheet')">×</button>
+    </div>
+    <input type="hidden" id="staffEditId">
+    <div class="form-group"><label>Full Name *</label><input type="text" class="form-control" id="staffName" placeholder="Staff full name"></div>
+    <div class="form-group"><label>Staff Type</label><select class="form-control" id="staffType"><option>Teaching</option><option>Non-Teaching</option></select></div>
+    <div class="form-group"><label>Designation *</label><input type="text" class="form-control" id="staffDesignation" placeholder="e.g. Maths Teacher, Clerk"></div>
+    <div class="form-group"><label>Monthly Salary (₹)</label><input type="number" class="form-control" id="staffSalary" placeholder="e.g. 25000"></div>
+    <div class="form-group"><label>Mobile</label><input type="tel" class="form-control" id="staffMobile" placeholder="10-digit mobile"></div>
+    <div class="form-group"><label>Email</label><input type="email" class="form-control" id="staffEmail" placeholder="name@example.com"></div>
+    <div class="form-group"><label>Qualification</label><input type="text" class="form-control" id="staffQualification" placeholder="e.g. B.Ed, M.Sc"></div>
+    <div class="form-group"><label>Joining Date</label><input type="date" class="form-control" id="staffJoinDate"></div>
+    <div class="form-group"><label>Aadhaar Number</label><input type="tel" class="form-control" id="staffAadhaar" placeholder="12-digit Aadhaar"></div>
+    <div class="form-group"><label>Bank Account</label><input type="text" class="form-control" id="staffBank" placeholder="Salary account"></div>
+    <div class="form-group"><label>Address</label><textarea class="form-control" id="staffAddress" placeholder="Staff address"></textarea></div>
+    <button class="btn btn-primary" onclick="Staff.save()">Save Staff</button>
+  </div>
+</div>
+
+<!-- Staff Profile Sheet -->
+<div class="overlay" id="staffProfileSheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div class="sheet-title">Staff Profile</div>
+      <button class="sheet-close" onclick="App.closeSheet('staffProfileSheet')">×</button>
+    </div>
+    <div id="staffProfileContent"></div>
+  </div>
+</div>
+
+<!-- Expense Sheet -->
+<div class="overlay" id="expenseSheet">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <div class="sheet-title" id="expenseSheetTitle">Add Expense</div>
+      <button class="sheet-close" onclick="App.closeSheet('expenseSheet')">×</button>
+    </div>
+    <input type="hidden" id="expenseEditId">
+    <div class="form-group">
+      <label>Type</label>
+      <select class="form-control" id="expenseType" onchange="Expenses.syncTypeFields()">
+        <option value="expense">Expense</option>
+        <option value="income">Income</option>
+        <option value="budget">Budget</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Title *</label><input type="text" class="form-control" id="expenseTitle" placeholder="e.g. Staff salary, electricity bill"></div>
+    <div class="form-group"><label>Category</label><select class="form-control" id="expenseCategory"></select></div>
+    <div class="form-group"><label id="expenseAmountLabel">Amount (₹)</label><input type="number" class="form-control" id="expenseAmount" placeholder="0"></div>
+    <div class="form-group"><label>Date</label><input type="date" class="form-control" id="expenseDate"></div>
+    <div class="form-group expense-not-budget"><label>Payment Mode</label><select class="form-control" id="expensePaymentMode"></select></div>
+    <div class="form-group expense-not-budget"><label>Vendor / Party</label><input type="text" class="form-control" id="expenseVendor" placeholder="Paid to / received from"></div>
+    <div class="form-group expense-not-budget"><label>Receipt No.</label><input type="text" class="form-control" id="expenseReceiptNo" placeholder="Bill or receipt number"></div>
+    <div class="form-group"><label>Note</label><textarea class="form-control" id="expenseNote" placeholder="Optional note"></textarea></div>
+    <button class="btn btn-primary" onclick="Expenses.save()">Save Entry</button>
   </div>
 </div>
 
@@ -569,7 +869,9 @@
 <script src="js/auth.js"></script>
 <script src="js/classes.js"></script>
 <script src="js/students.js"></script>
+<script src="js/staff.js"></script>
 <script src="js/fees.js"></script>
+<script src="js/expenses.js"></script>
 <script src="js/attendance.js"></script>
 <script src="js/exams.js"></script>
 <script src="js/reports.js"></script>

@@ -69,13 +69,14 @@ development.md          ← this file
 | Auth & School Setup | ✅ Done | First launch setup, login, forgot password via security question |
 | Dashboard | ✅ Done | Stats: students, fees collected/pending, today attendance % |
 | Classes Management | ✅ Done | Add/edit/delete class with section |
-| Student Management | ✅ Done | Full profile, photo, linked to class, search, filter |
+| Student Management | ✅ Done | Full profile, photo, linked to class, search, filter. Added blood group, secondary mobile, fixed gender (Male/Female/Other) |
 | Fee Structure + Collection | ✅ Done | Structure per class, collect per student, progress bar |
-| Attendance | ✅ Done | Daily, class-wise, P/A/L, bulk mark present |
+| Attendance | ✅ Done | Daily, class-wise, P/A/L, bulk mark present. Added Staff Attendance tab |
 | Exams & Marks | ✅ Done | Create exam, copy to classes, marks entry, grade, pass/fail |
 | Reports & Export | ✅ Done | 5 reports, CSV export, printable report card |
 | Settings + Backup | ✅ Done | Password change (old pass confirm), JSON backup/restore |
-| Header Fix | ✅ Done | School name removed from header (showed twice), logout button fixed |
+| Header Fix | ✅ Done | Logout removed from topbar, hamburger menu button added in topbar |
+| Bottom Nav | ✅ Done | Home, Students, Fees, Expense (Expenses moved to side menu) |
 | GitHub Setup | ✅ Done | https://github.com/Pavan8242/school-manager-app |
 | config.xml | ✅ Done | Package: com.schoolmanager.app, version 1.0.0 |
 
@@ -95,6 +96,11 @@ development.md          ← this file
 **Status:** ⏳ IN PROGRESS
 
 ### Known Issues to Fix:
+- [x] Add start auth screen with Login / Create School
+- [x] Fix mobile overlap for login CTA and bottom content
+- [x] Add in-app back navigation handling
+- [x] Keep header and bottom nav fixed across pages
+- [x] Improve core input validations
 - [ ] Test "Create & Login" flow — verify it navigates to dashboard correctly
 - [ ] Test forgot password flow end to end
 - [ ] Test fee structure → collect flow (class → student → amounts)
@@ -254,6 +260,12 @@ zipalign -v 4 app-release-unsigned.apk school-manager-release.apk
 | Day 7 | Header fixed — removed duplicate school name, logout button redesigned |
 | Day 7 | GitHub repo created and code pushed |
 | Day 7 | development.md fully updated with all phases and next steps |
+| Day 9 | Fixed dropdown overflow outside phone screen (sheet overflow-x hidden, select max-width 100%) |
+| Day 9 | Added Staff Attendance tab in Attendance page (DB: staffAttendance key added) |
+| Day 9 | Removed logout from topbar, added hamburger menu button in topbar |
+| Day 9 | Logout moved to side drawer menu |
+| Day 9 | Student gender changed to Male/Female/Other; added Blood Group and Secondary Mobile fields |
+| Day 9 | Bottom nav updated: Home, Students, Fees, Expense (4 fixed items, Expenses visible directly) |
 
 ---
 

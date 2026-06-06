@@ -50,9 +50,17 @@ const Classes = (() => {
     const section = document.getElementById('classSectionInput').value.trim();
     const editId  = document.getElementById('classEditId').value;
 
-    if (!name) { App.toast('Class name is required'); return; }
+    if (name.length < 2) { App.toast('Enter a valid class name'); return; }
+    if (section && !/^[A-Za-z0-9 -]{1,10}$/.test(section)) {
+      App.toast('Section should be short and simple');
+      return;
+    }
 
     const displayName = section ? `${name} - ${section}` : name;
+    const duplicate = DB.getClasses().some(c =>
+      c.displayName.toLowerCase() === displayName.toLowerCase() && c.id !== editId
+    );
+    if (duplicate) { App.toast('This class already exists'); return; }
 
     if (editId) {
       DB.updateClass(editId, { name, section, displayName });
