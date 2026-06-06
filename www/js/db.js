@@ -1,0 +1,266 @@
+/* ============================================================
+   db.js — Single source of truth for all localStorage access
+   ALL read/write MUST go through these functions only
+   ============================================================ */
+
+const DB = (() => {
+
+  // ── Active school context ──────────────────────────────────
+  let _schoolId = null;
+
+  function setSchool(id) { _schoolId = id; }
+  function getSchoolId()  { return _schoolId; }
+
+  // ── Key builder ───────────────────────────────────────────
+  function key(name) {
+    if (!_schoolId) throw new Error('No active school set');
+    return _schoolId + '_' + name;
+  }
+
+  // ── Generic get / set ─────────────────────────────────────
+  function get(name)      { return JSON.parse(localStorage.getItem(key(name))) || []; }
+  function set(name, val) { localStorage.setItem(key(name), JSON.stringify(val)); }
+
+  // ── UID generator ─────────────────────────────────────────
+  function uid() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  // ── Date helpers ──────────────────────────────────────────
+  function today()      { return new Date().toISOString().split('T')[0]; }
+  function fmtDate(d)   { if (!d) return '—'; const p = d.split('-'); return p[2]+'/'+p[1]+'/'+p[0]; }
+  function thisMonth()  { return today().slice(0, 7); }
+
+  // ============================================================
+  // SCHOOLS (global — no school prefix)
+  // ============================================================
+  function getSchools()      { return JSON.parse(localStorage.getItem('schools')) || []; }
+  function saveSchools(list) { localStorage.setItem('schools', JSON.stringify(list)); }
+
+  function addSchool(data) {
+    const schools = getSchools();
+    const school  = { id: uid(), ...data };
+    schools.push(school);
+    saveSchools(schools);
+    return school;
+  }
+
+  function updateSchool(id, data) {
+    const schools = getSchools();
+    const idx = schools.findIndex(s => s.id === id);
+    if (idx > -1) { schools[idx] = { ...schools[idx], ...data }; saveSchools(schools); }
+  }
+
+  function deleteSchool(id) {
+    // Remove all school-specific data
+    ['classes','students','feeStructure','fees','attendance','exams','marks'].forEach(k => {
+      localStorage.removeItem(id + '_' + k);
+    });
+    saveSchools(getSchools().filter(s => s.id !== id));
+  }
+
+  // ============================================================
+  // CLASSES
+  // ============================================================
+  function getClasses()        { return get('classes'); }
+  function getClassById(id)    { return get('classes').find(c => c.id === id) || null; }
+
+  function addClass(data) {
+    const list = getClasses();
+    const item = { id: uid(), ...data };
+    list.push(item);
+    set('classes', list);
+    return item;
+  }
+
+  function updateClass(id, data) {
+    const list = getClasses();
+    const idx  = list.findIndex(c => c.id === id);
+    if (idx > -1) { list[idx] = { ...list[idx], ...data }; set('classes', list); }
+  }
+
+  function deleteClass(id) {
+    set('classes', getClasses().filter(c => c.id !== id));
+    // cascade: remove students, fee structure, attendance for this class
+    set('students',     getStudents().filter(s => s.classId !== id));
+    set('feeStructure', getFeeStructure().filter(f => f.classId !== id));
+    set('attendance',   getAttendance().filter(a => a.classId !== id));
+  }
+
+  // ============================================================
+  // STUDENTS
+  // ============================================================
+  function getStudents()           { return get('students'); }
+  function getStudentById(id)      { return get('students').find(s => s.id === id) || null; }
+  function getStudentsByClass(cid) { return get('students').filter(s => s.classId === cid); }
+
+  function addStudent(data) {
+    const list = getStudents();
+    const item = { id: uid(), ...data };
+    list.push(item);
+    set('students', list);
+    return item;
+  }
+
+  function updateStudent(id, data) {
+    const list = getStudents();
+    const idx  = list.findIndex(s => s.id === id);
+    if (idx > -1) { list[idx] = { ...list[idx], ...data }; set('students', list); }
+  }
+
+  function deleteStudent(id) {
+    set('students', getStudents().filter(s => s.id !== id));
+    set('fees',     getFees().filter(f => f.studentId !== id));
+    set('marks',    getMarks().filter(m => m.studentId !== id));
+  }
+
+  // ============================================================
+  // FEE STRUCTURE
+  // ============================================================
+  function getFeeStructure()            { return get('feeStructure'); }
+  function getFeeStructureByClass(cid)  { return get('feeStructure').filter(f => f.classId === cid); }
+
+  function addFeeStructure(data) {
+    const list = getFeeStructure();
+    const item = { id: uid(), ...data };
+    list.push(item);
+    set('feeStructure', list);
+    return item;
+  }
+
+  function deleteFeeStructure(id) {
+    set('feeStructure', getFeeStructure().filter(f => f.id !== id));
+  }
+
+  // ============================================================
+  // FEE COLLECTION
+  // ============================================================
+  function getFees()               { return get('fees'); }
+  function getFeesByStudent(sid)   { return get('fees').filter(f => f.studentId === sid); }
+
+  function addFee(data) {
+    const list = getFees();
+    const item = { id: uid(), ...data };
+    list.push(item);
+    set('fees', list);
+    return item;
+  }
+
+  function deleteFee(id) { set('fees', getFees().filter(f => f.id !== id)); }
+
+  // ============================================================
+  // ATTENDANCE
+  // ============================================================
+  function getAttendance()                   { return get('attendance'); }
+  function getAttByClassDate(cid, date)      { return get('attendance').find(a => a.classId === cid && a.date === date) || null; }
+  function getAttByClassMonth(cid, month)    { return get('attendance').filter(a => a.classId === cid && a.date.startsWith(month)); }
+
+  function saveAttendance(classId, date, records) {
+    const list = getAttendance();
+    const idx  = list.findIndex(a => a.classId === classId && a.date === date);
+    const item = { classId, date, records };
+    if (idx > -1) list[idx] = item; else list.push(item);
+    set('attendance', list);
+  }
+
+  // ============================================================
+  // EXAMS
+  // ============================================================
+  function getExams()          { return get('exams'); }
+  function getExamById(id)     { return get('exams').find(e => e.id === id) || null; }
+  function getExamsByClass(cid){ return get('exams').filter(e => e.classId === cid); }
+
+  function addExam(data) {
+    const list = getExams();
+    const item = { id: uid(), ...data };
+    list.push(item);
+    set('exams', list);
+    return item;
+  }
+
+  function updateExam(id, data) {
+    const list = getExams();
+    const idx  = list.findIndex(e => e.id === id);
+    if (idx > -1) { list[idx] = { ...list[idx], ...data }; set('exams', list); }
+  }
+
+  function deleteExam(id) {
+    set('exams', getExams().filter(e => e.id !== id));
+    set('marks', getMarks().filter(m => m.examId !== id));
+  }
+
+  function copyExam(examId, targetClassId) {
+    const src  = getExamById(examId);
+    if (!src) return null;
+    return addExam({ ...src, id: uid(), classId: targetClassId });
+  }
+
+  // ============================================================
+  // MARKS
+  // ============================================================
+  function getMarks()                      { return get('marks'); }
+  function getMarksByExam(eid)             { return get('marks').filter(m => m.examId === eid); }
+  function getMarksByStudentExam(sid, eid) { return get('marks').filter(m => m.studentId === sid && m.examId === eid); }
+
+  function saveMark(data) {
+    const list = getMarks();
+    const idx  = list.findIndex(m => m.studentId === data.studentId && m.examId === data.examId && m.subject === data.subject);
+    if (idx > -1) list[idx] = { ...list[idx], ...data };
+    else list.push({ id: uid(), ...data });
+    set('marks', list);
+  }
+
+  function deleteMark(id) { set('marks', getMarks().filter(m => m.id !== id)); }
+
+  // ============================================================
+  // BACKUP / RESTORE
+  // ============================================================
+  function exportBackup() {
+    const schools = getSchools();
+    const data    = { version: 1, exportedAt: new Date().toISOString(), schools, schoolData: {} };
+    schools.forEach(s => {
+      data.schoolData[s.id] = {};
+      ['classes','students','feeStructure','fees','attendance','exams','marks'].forEach(k => {
+        data.schoolData[s.id][k] = JSON.parse(localStorage.getItem(s.id + '_' + k)) || [];
+      });
+    });
+    return data;
+  }
+
+  function importBackup(data) {
+    if (!data || !data.schools) throw new Error('Invalid backup file');
+    saveSchools(data.schools);
+    Object.keys(data.schoolData || {}).forEach(sid => {
+      Object.keys(data.schoolData[sid]).forEach(k => {
+        localStorage.setItem(sid + '_' + k, JSON.stringify(data.schoolData[sid][k]));
+      });
+    });
+  }
+
+  // ============================================================
+  // GRADE HELPER
+  // ============================================================
+  function getGrade(pct) {
+    if (pct >= 90) return { g: 'A+', cls: 'badge-green' };
+    if (pct >= 80) return { g: 'A',  cls: 'badge-green' };
+    if (pct >= 70) return { g: 'B',  cls: 'badge-blue'  };
+    if (pct >= 60) return { g: 'C',  cls: 'badge-blue'  };
+    if (pct >= 50) return { g: 'D',  cls: 'badge-orange'};
+    return             { g: 'F',  cls: 'badge-red'   };
+  }
+
+  // ── Public API ────────────────────────────────────────────
+  return {
+    setSchool, getSchoolId, uid, today, fmtDate, thisMonth, getGrade,
+    getSchools, saveSchools, addSchool, updateSchool, deleteSchool,
+    getClasses, getClassById, addClass, updateClass, deleteClass,
+    getStudents, getStudentById, getStudentsByClass, addStudent, updateStudent, deleteStudent,
+    getFeeStructure, getFeeStructureByClass, addFeeStructure, deleteFeeStructure,
+    getFees, getFeesByStudent, addFee, deleteFee,
+    getAttendance, getAttByClassDate, getAttByClassMonth, saveAttendance,
+    getExams, getExamById, getExamsByClass, addExam, updateExam, deleteExam, copyExam,
+    getMarks, getMarksByExam, getMarksByStudentExam, saveMark, deleteMark,
+    exportBackup, importBackup,
+  };
+
+})();
