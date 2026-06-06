@@ -4,100 +4,80 @@
 - **App Name:** School Manager
 - **Platform:** Android APK (Cordova)
 - **Storage:** localStorage (fully offline)
-- **Architecture:** Multi-file SPA (index.html + separate CSS/JS/HTML pages)
-- **Target:** Play Store deployment
-- **Multi-School:** One APK, each school sets up independently
-- **Language:** English (Hindi + Telugu planned later)
-- **Theme:** Modern deep blue + white + gold accent, smooth UI
-- **Backup:** Manual JSON export/import (Google Drive auto-backup in future Phase 11)
+- **Architecture:** Multi-file SPA — index.html shell + css/ + js/ (no fetch, works on Android file://)
+- **Target:** Google Play Store
+- **Multi-School:** One APK, each school sets up independently on their device
+- **Language:** English (Hindi + Telugu planned — Phase 14)
+- **Theme:** Deep blue #1565C0 + White + Gold accent #FFC107
+- **Backup:** Manual JSON export/import (Google Drive auto-backup — Phase 15)
+- **GitHub:** https://github.com/Pavan8242/school-manager-app
 
 ---
 
 ## File Structure
 ```
 www/
-├── index.html              ← full SPA shell (all page HTML inside, shown/hidden via JS)
+├── index.html          ← full SPA shell (all pages inside, shown/hidden via JS)
 ├── css/
-│   └── app.css             ← all styles (modern, mobile-first)
+│   └── app.css         ← all styles (modern, mobile-first)
 ├── js/
-│   ├── db.js               ← all localStorage CRUD — only file allowed to touch localStorage
-│   ├── auth.js             ← login, setup, password, security question
-│   ├── classes.js          ← class & section management
-│   ├── students.js         ← student management (linked to classes)
-│   ├── fees.js             ← fee structure per class + fee collection
-│   ├── attendance.js       ← attendance management
-│   ├── exams.js            ← exam creation + marks entry + results
-│   ├── reports.js          ← all reports, CSV export, print report card
-│   ├── settings.js         ← settings, backup/restore, password change
-│   └── app.js              ← navigation, dashboard, init — loaded last
+│   ├── db.js           ← ONLY file allowed to touch localStorage
+│   ├── auth.js         ← login, setup, forgot password (security question)
+│   ├── classes.js      ← class & section management
+│   ├── students.js     ← student management (linked to classes)
+│   ├── fees.js         ← fee structure per class + fee collection
+│   ├── attendance.js   ← daily attendance (class-wise, P/A/L)
+│   ├── exams.js        ← exam creation, copy to classes, marks entry
+│   ├── reports.js      ← all reports, CSV export, print report card
+│   ├── settings.js     ← password change, JSON backup/restore
+│   └── app.js          ← navigation, dashboard stats, init (loaded LAST)
+config.xml              ← Cordova app config (name, package ID, version)
+development.md          ← this file
+.gitignore              ← ignores node_modules, platforms, plugins
 ```
-
-## ⚠️ Android Cordova Constraint (CRITICAL)
-- Cordova runs app via `file://` protocol on Android
-- `fetch()` and `XMLHttpRequest` for local files are BLOCKED on Android
-- Therefore: ALL page HTML must be inside `index.html` (shown/hidden with display:none)
-- JS files are split for maintainability and loaded via `<script src=>` tags in index.html
-- CSS is in separate `app.css` loaded via `<link>` tag
-- This is the correct Cordova multi-file pattern for Android APK
 
 ---
 
-## Data Models (localStorage keys, all prefixed with schoolId)
+## ⚠️ Critical Android Cordova Rule
+- Cordova runs via `file://` protocol on Android — `fetch()` is BLOCKED
+- ALL page HTML lives inside `index.html` (shown/hidden with `display:none`)
+- JS files loaded via `<script src="">` tags — this works fine on Android
+- CSS loaded via `<link>` tag — works fine on Android
+- **Never use fetch() to load local files**
 
-### schools (global, no prefix)
-```json
-[{ "id": "uid", "name": "", "username": "", "password": "", "securityQuestion": "", "securityAnswer": "" }]
-```
+---
 
-### {schoolId}_classes
-```json
-[{ "id": "uid", "name": "Class 1", "section": "A", "displayName": "Class 1 - A" }]
-```
+## Data Models (localStorage — all prefixed with schoolId)
 
-### {schoolId}_students
-```json
-[{ "id": "uid", "name": "", "rollNo": "", "classId": "", "dob": "", "admissionDate": "", "parentName": "", "mobile": "", "photo": "" }]
-```
-
-### {schoolId}_feeStructure
-```json
-[{ "id": "uid", "classId": "", "label": "Monthly Fee", "feeType": "Monthly", "amount": 0 }]
-```
-
-### {schoolId}_fees (fee collection records)
-```json
-[{ "id": "uid", "studentId": "", "structureId": "", "label": "", "totalAmount": 0, "paidAmount": 0, "date": "", "receiptNo": "" }]
-```
-
-### {schoolId}_attendance
-```json
-[{ "date": "YYYY-MM-DD", "classId": "", "records": [{ "studentId": "", "status": "P/A/L" }] }]
-```
-
-### {schoolId}_exams
-```json
-[{ "id": "uid", "name": "", "type": "Unit Test/Half Yearly/Annual", "classId": "", "passMark": 0, "maxMark": 100, "subjects": ["Maths","Science"] }]
-```
-
-### {schoolId}_marks
-```json
-[{ "id": "uid", "examId": "", "studentId": "", "subject": "", "obtained": 0 }]
-```
+| Key | Description |
+|---|---|
+| `schools` | Global array of school objects (no prefix) |
+| `{id}_classes` | Classes with name + section |
+| `{id}_students` | Students linked to classId |
+| `{id}_feeStructure` | Fee items per class (label, type, amount) |
+| `{id}_fees` | Fee collection records per student |
+| `{id}_attendance` | Daily attendance per class |
+| `{id}_exams` | Exams with subjects, maxMark, passMark |
+| `{id}_marks` | Marks per student per subject per exam |
 
 ---
 
 ## App Modules Summary
-| Module | Status |
-|---|---|
-| Auth & School Setup | ✅ Done |
-| Dashboard | ✅ Done |
-| Classes Management | ✅ Done |
-| Student Management | ✅ Done |
-| Fee Structure + Collection | ✅ Done |
-| Attendance | ✅ Done |
-| Exams & Marks | ✅ Done |
-| Reports & Export | ✅ Done |
-| Settings + Backup | ✅ Done |
+
+| Module | Status | Notes |
+|---|---|---|
+| Auth & School Setup | ✅ Done | First launch setup, login, forgot password via security question |
+| Dashboard | ✅ Done | Stats: students, fees collected/pending, today attendance % |
+| Classes Management | ✅ Done | Add/edit/delete class with section |
+| Student Management | ✅ Done | Full profile, photo, linked to class, search, filter |
+| Fee Structure + Collection | ✅ Done | Structure per class, collect per student, progress bar |
+| Attendance | ✅ Done | Daily, class-wise, P/A/L, bulk mark present |
+| Exams & Marks | ✅ Done | Create exam, copy to classes, marks entry, grade, pass/fail |
+| Reports & Export | ✅ Done | 5 reports, CSV export, printable report card |
+| Settings + Backup | ✅ Done | Password change (old pass confirm), JSON backup/restore |
+| Header Fix | ✅ Done | School name removed from header (showed twice), logout button fixed |
+| GitHub Setup | ✅ Done | https://github.com/Pavan8242/school-manager-app |
+| config.xml | ✅ Done | Package: com.schoolmanager.app, version 1.0.0 |
 
 ---
 
@@ -105,226 +85,201 @@ www/
 
 ---
 
-## ✅ PHASE 1 — Old Single File Version
-**Status:** ✅ ARCHIVED (replaced by clean rebuild)
-- Old www/index.html had everything in one file
-- Worked but not maintainable, had bugs
-- Decision made to do full clean rebuild in multi-file structure
+## ✅ PHASE 1–11 — Full App Built & On GitHub
+**Status:** ✅ COMPLETED
+**Completed:** All core modules built, multi-file structure, pushed to GitHub
 
 ---
 
-## ⏳ PHASE 2 — Project Scaffold & CSS
-**Status:** ⏳ Pending
+## ⏳ PHASE 12 — Bug Fixes & Testing
+**Status:** ⏳ IN PROGRESS
 
-### Goals:
-- [ ] Create folder structure: css/, js/, pages/
-- [ ] Write app.css (full modern UI system)
-- [ ] Write index.html (shell only, loads pages via fetch)
-- [ ] Write db.js (all storage functions)
-- [ ] Write app.js (navigation, page loader, init)
+### Known Issues to Fix:
+- [ ] Test "Create & Login" flow — verify it navigates to dashboard correctly
+- [ ] Test forgot password flow end to end
+- [ ] Test fee structure → collect flow (class → student → amounts)
+- [ ] Test exam create → marks entry → results report
+- [ ] Test CSV export on Android browser
+- [ ] Test print report card
+- [ ] Test backup export → clear data → restore flow
+- [ ] Verify all bottom nav items work correctly
+- [ ] Check app on small screen (360px width)
+- [ ] Check app on large screen (414px width)
 
-### UI Design Decisions:
-- Font: System font stack (no external fonts, works offline)
-- Colors: --primary #1565C0, --accent #FFC107, --success #2e7d32, --danger #c62828
-- Cards with subtle shadows, rounded corners (16px)
-- Bottom nav: 5 items max visible, icons + labels
-- Modals slide up from bottom (sheet style)
-- Smooth transitions: 0.2s ease on all interactions
-- Input fields: floating label style
-- Buttons: pill shape for primary actions
-
----
-
-## ⏳ PHASE 3 — Auth & School Setup
-**Status:** ⏳ Pending
-
-### Goals:
-- [ ] First launch → School setup form (name, username, password, security question + answer)
-- [ ] Login screen → just username + password → auto finds school
-- [ ] Forgot password → answer security question → reset password (no data loss)
-- [ ] Logout → back to login
-- [ ] No switch school on main screen (Settings only, redirects to login)
-
-### Files:
-- `pages/login.html`
-- `js/auth.js`
+### How to Test:
+- Open `www/index.html` directly in Chrome browser on PC
+- Use Chrome DevTools → Toggle device toolbar → Set to Pixel 5 or Galaxy S20
 
 ---
 
-## ⏳ PHASE 4 — Dashboard
+## ⏳ PHASE 13 — Play Store Compatibility
 **Status:** ⏳ Pending
 
-### Goals:
-- [ ] School name as page title (clean, not in badge)
-- [ ] Date + greeting
-- [ ] Stat cards: Total Students, Fees Collected, Fees Pending, Today Attendance %
-- [ ] Quick action grid (4 buttons)
-- [ ] Recent 5 activities log
+### 13A — Install Android Platform
+```cmd
+cordova platform add android
+```
+Requires:
+- Java JDK 11 or 17 — https://adoptium.net
+- Android Studio — https://developer.android.com/studio
+- Set JAVA_HOME and ANDROID_HOME environment variables
 
-### Files:
-- `pages/dashboard.html`
-- `js/app.js` (loadDashboard function)
+### 13B — config.xml Finalization
+- [x] Package ID: `com.schoolmanager.app`
+- [x] Version: `1.0.0`
+- [x] App name: `School Manager`
+- [ ] Add `<icon>` tag pointing to app icon file
+- [ ] Add `<splash>` tag pointing to splash screen
+- [ ] Add description
+
+### 13C — App Icon & Splash Screen
+- Icon needed: `res/icon.png` — 1024x1024px (Cordova will auto-resize)
+- Splash needed: `res/splash.png` — 2732x2732px
+- Tool to create icons: https://icon.kitchen (free, generates all sizes)
+- Add to config.xml:
+```xml
+<icon src="res/icon.png" />
+<splash src="res/splash.png" />
+```
+
+### 13D — Android Permissions Cleanup
+Current config.xml allows all intents — tighten before release:
+```xml
+<uses-permission android:name="android.permission.INTERNET" />
+<!-- Only if needed — currently app is fully offline, may not need INTERNET -->
+```
+
+### 13E — Build Debug APK (for testing)
+```cmd
+cordova build android
+```
+APK will be at:
+`platforms/android/app/build/outputs/apk/debug/app-debug.apk`
+
+Install on phone:
+- Enable "Install unknown apps" on your phone
+- Transfer APK via USB or WhatsApp to yourself
+- Install and test
+
+### 13F — Build Release APK (for Play Store)
+```cmd
+cordova build android --release
+```
+Then sign the APK:
+```cmd
+keytool -genkey -v -keystore school-manager.keystore -alias schoolmanager -keyalg RSA -keysize 2048 -validity 10000
+jarsigner -verbose -sigalg SHA1withRSA -digestalg SHA1 -keystore school-manager.keystore app-release-unsigned.apk schoolmanager
+zipalign -v 4 app-release-unsigned.apk school-manager-release.apk
+```
+**Save the .keystore file safely — you need it for every future update**
+
+### 13G — Play Store Account
+- Google Play Developer account: one-time $25 fee
+- Sign up: https://play.google.com/console
+- Required for submission:
+  - [ ] App icon 512x512px
+  - [ ] Feature graphic 1024x500px
+  - [ ] At least 2 screenshots (phone)
+  - [ ] Short description (80 chars)
+  - [ ] Full description (4000 chars)
+  - [ ] Privacy Policy URL (required even for offline apps)
+  - [ ] Content rating questionnaire
+  - [ ] Target audience (13+ recommended for school app)
 
 ---
 
-## ⏳ PHASE 5 — Classes Management
+## ⏳ PHASE 14 — Multi-Language Support
 **Status:** ⏳ Pending
 
-### Goals:
-- [ ] Add class with name + section (e.g., Class 5 - A)
-- [ ] Edit / Delete class
-- [ ] Class list view
-- [ ] Classes used as dropdown source for students, fees, attendance, exams
+### Plan:
+- Add language selector in Settings (English / Hindi / Telugu)
+- Store all UI strings in a `lang.js` file as objects
+- On language change → replace all text nodes via JS
+- No page reload needed
+- Data stays unchanged (only UI labels change)
 
-### Files:
-- `pages/classes.html`
-- `js/classes.js`
+### Files to create:
+- `js/lang.js` — all string translations
 
 ---
 
-## ⏳ PHASE 6 — Student Management
+## ⏳ PHASE 15 — Google Drive Backup
 **Status:** ⏳ Pending
 
-### Goals:
-- [ ] Add student: select class from dropdown (created in Phase 5)
-- [ ] Fields: Name, Roll No, Class (dropdown), DOB, Admission Date, Parent Name, Mobile, Photo
-- [ ] Edit / Delete student
-- [ ] Search by name / roll no
-- [ ] Filter by class chip
-- [ ] Student profile view (details + fee summary + attendance %)
+### Requirements:
+- Google Cloud Console account (free)
+- Create project → Enable Google Drive API
+- Create OAuth 2.0 Client ID (Android type)
+- Add package name: `com.schoolmanager.app`
+- Add SHA-1 fingerprint of your keystore
 
-### Files:
-- `pages/students.html`
-- `js/students.js`
+### Flow:
+1. User taps "Backup to Google Drive"
+2. App opens Google OAuth in browser
+3. User signs in → grants Drive permission
+4. App uploads backup JSON to user's Drive (`School Manager Backups/` folder)
+5. For restore → user picks file from Drive
+
+### Notes:
+- Only needs internet at backup/restore time
+- Daily use remains fully offline
+- Each school backs up to their own Google account
+- Guide will be provided when starting this phase
 
 ---
 
-## ⏳ PHASE 7 — Fee Structure + Collection
+## ⏳ PHASE 16 — Performance & Polish
 **Status:** ⏳ Pending
 
-### Goals:
-- [ ] Fee Structure: per class, add fee labels (Monthly, Term, Transport, Exam, Library, Uniform, Misc, Custom)
-- [ ] Each fee label has amount
-- [ ] Fee Collection: select student → auto-load fee structure for their class
-- [ ] Enter amount paid, date, receipt no
-- [ ] Fee history per student with progress bar
-- [ ] Pending dues report
-- [ ] Fee stats: collected, pending
-
-### Files:
-- `pages/fees.html`
-- `js/fees.js`
-
----
-
-## ⏳ PHASE 8 — Attendance
-**Status:** ⏳ Pending
-
-### Goals:
-- [ ] Select class + date
-- [ ] List students with P/A/L buttons
-- [ ] Bulk mark all present
-- [ ] Save attendance
-- [ ] Load existing attendance if already marked
-- [ ] Monthly summary per student
-
-### Files:
-- `pages/attendance.html`
-- `js/attendance.js`
-
----
-
-## ⏳ PHASE 9 — Exams & Marks
-**Status:** ⏳ Pending
-
-### Goals:
-- [ ] Create exam: name, type (Unit/Half/Annual), class, subjects list, max marks per subject, pass marks
-- [ ] Copy exam structure to other classes
-- [ ] Enter marks per student per subject
-- [ ] Auto-calculate total, %, grade, pass/fail
-- [ ] Class topper / rank list
-- [ ] Printable report card
-
-### Files:
-- `pages/exams.html`
-- `js/exams.js`
-
----
-
-## ⏳ PHASE 10 — Reports & Export
-**Status:** ⏳ Pending
-
-### Goals:
-- [ ] Student list report (class-wise, CSV export)
-- [ ] Fee collection report (date range, CSV)
-- [ ] Pending fees report (CSV)
-- [ ] Attendance monthly report (CSV)
-- [ ] Results report with ranks (CSV)
-- [ ] Printable report card
-
-### Files:
-- `pages/reports.html`
-- `js/reports.js`
-
----
-
-## ⏳ PHASE 11 — Settings + Backup
-**Status:** ⏳ Pending
-
-### Goals:
-- [ ] Change password (confirm old password first)
-- [ ] Forgot password via security question
-- [ ] Edit school name
-- [ ] Export all data as JSON file (manual backup)
-- [ ] Import/restore from JSON file
-- [ ] Delete school + all data
-- [ ] App version info
-
-### Files:
-- `pages/settings.html`
-- `js/settings.js`
-
----
-
-## ⏳ PHASE 12 — Play Store Prep
-**Status:** ⏳ Pending
-
-### Goals:
-- [ ] config.xml: app name, package ID (com.schoolmanager.app), version 1.0.0
-- [ ] App icon (512x512) + splash screen
-- [ ] Android permissions review (minimal)
-- [ ] Build signed APK
-- [ ] Play Store listing
+- [ ] Compress student photos before storing (canvas resize to max 200x200)
+- [ ] Warn user when localStorage is getting full (>4MB)
+- [ ] Add loading spinner for heavy operations
+- [ ] Smooth page transition animations
+- [ ] Pull to refresh on lists
+- [ ] Haptic feedback on buttons (Android vibration API)
 
 ---
 
 ## Development Log
 
-| Day | Phase | Action |
-|---|---|---|
-| Day 1-4 | v1 | Old single-file version built (archived) |
-| Day 5 | Rebuild decision | Full clean multi-file rebuild decided |
-| Day 5 | MD update | development.md fully rewritten with new structure |
-| Day 6 | Full rebuild | All files built: config.xml, app.css, db.js, auth.js, classes.js, students.js, fees.js, attendance.js, exams.js, reports.js, settings.js, app.js, index.html |
+| Day | Action |
+|---|---|
+| Day 1-4 | v1 single-file version built and tested |
+| Day 5 | Full clean multi-file rebuild started |
+| Day 5 | config.xml updated, folder structure created |
+| Day 6 | All JS modules built: db, auth, classes, students, fees, attendance, exams, reports, settings, app |
+| Day 6 | index.html full SPA built with all bottom sheets |
+| Day 6 | app.css full modern UI system written |
+| Day 7 | Login flow fixed — removed school selector, added first-launch setup |
+| Day 7 | Header fixed — removed duplicate school name, logout button redesigned |
+| Day 7 | GitHub repo created and code pushed |
+| Day 7 | development.md fully updated with all phases and next steps |
 
 ---
 
 ## Key Rules (MUST READ FOR ANY AGENT)
 
-1. **Multi-file structure** — see File Structure section above
-2. **No frameworks** — pure HTML, CSS, JavaScript only
-3. **Fully offline** — no CDN links, no external resources
-4. **Data isolation** — all localStorage keys prefixed with schoolId
-5. **Mobile first** — Android phones 360px+
-6. **Phase order** — follow phase order, each depends on previous
-7. **Update this MD** after every phase — status + log entry
-8. **Never break** existing working features
-9. **db.js is the single source** for all data read/write — never use localStorage directly in other files
-10. **pages/ are HTML fragments** — loaded into #pageContent div in index.html via fetch
+1. **Multi-file JS** — db.js, auth.js, classes.js, students.js, fees.js, attendance.js, exams.js, reports.js, settings.js, app.js
+2. **No frameworks** — pure HTML, CSS, JavaScript only. No React, no jQuery, no Vue
+3. **No CDN links** — everything must work offline, no external URLs in code
+4. **No fetch() for local files** — Android Cordova blocks it. All HTML is in index.html
+5. **db.js only** — never call localStorage directly in any other file
+6. **Data isolation** — all keys prefixed with schoolId (except `schools` global key)
+7. **Mobile first** — min width 360px, max width 480px centered
+8. **Update this MD** after every session — modules table + development log
+9. **Never break working features** — test existing flows before pushing
+10. **Commit to GitHub** after every working session: `git add . && git commit -m "message" && git push`
 
 ---
 
 ## Current Status
-**Currently Working On:** PHASE 12 (Play Store Prep)
-**Last Completed Phase:** PHASE 11
-**Next:** Testing → Bug fixes → Phase 12
+
+**App Status:** ✅ Core fully built and on GitHub
+**Currently:** Phase 12 — Testing & Bug Fixes
+**Next Priority:**
+1. 🐛 Test all flows, fix bugs (Phase 12)
+2. 📱 Install Android platform + build APK (Phase 13A-E)
+3. 🏪 Play Store submission (Phase 13F-G)
+4. 🌐 Multi-language Hindi/Telugu (Phase 14)
+5. ☁️ Google Drive backup (Phase 15)
+6. ✨ Performance polish (Phase 16)
