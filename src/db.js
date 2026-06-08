@@ -3,7 +3,7 @@
    ALL read/write MUST go through these functions only
    ============================================================ */
 
-const DB = (() => {
+export const DB = (() => {
 
   // ── Active school context ──────────────────────────────────
   let _schoolId = null;
@@ -84,6 +84,10 @@ const DB = (() => {
     set('students',     getStudents().filter(s => s.classId !== id));
     set('feeStructure', getFeeStructure().filter(f => f.classId !== id));
     set('attendance',   getAttendance().filter(a => a.classId !== id));
+    // cascade: remove exams and marks for this class
+    const examIds = getExams().filter(e => e.classId === id).map(e => e.id);
+    set('exams', getExams().filter(e => e.classId !== id));
+    set('marks', getMarks().filter(m => !examIds.includes(m.examId)));
   }
 
   // ============================================================

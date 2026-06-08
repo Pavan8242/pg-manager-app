@@ -1,6 +1,7 @@
 node_modules/
-platforms/
-plugins/
+dist/
+android/
+ios/
 .DS_Store
 *.log
 npm-debug.log*

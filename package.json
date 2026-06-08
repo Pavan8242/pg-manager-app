@@ -1,23 +1,26 @@
 {
-  "name": "org.apache.cordova.hellocordova",
-  "displayName": "Hello Cordova",
+  "name": "school-manager",
+  "displayName": "School Manager",
   "version": "1.0.0",
-  "description": "A sample Apache Cordova application that responds to the deviceready event.",
-  "main": "index.js",
+  "description": "Fully offline school management app built with React",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "sync": "npm run build && npx cap sync android",
+    "open:android": "npx cap open android"
   },
-  "keywords": [
-    "ecosystem:cordova"
-  ],
-  "author": "Apache Cordova Team",
+  "author": "Pavan",
   "license": "Apache-2.0",
   "devDependencies": {
-    "cordova-browser": "^7.0.0"
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^6.4.3"
   },
-  "cordova": {
-    "platforms": [
-      "browser"
-    ]
+  "dependencies": {
+    "@capacitor/android": "^8.4.0",
+    "@capacitor/cli": "^8.4.0",
+    "@capacitor/core": "^8.4.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
   }
 }
