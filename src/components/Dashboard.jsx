@@ -12,8 +12,8 @@ const QA_ITEMS = [
   { id: "expenses", label: "Expenses", icon: "expenses", color: "orange" },
   { id: "attendance", label: "Attendance", icon: "attendance", color: "" },
   { id: "exams", label: "Exams", icon: "exams", color: "purple" },
-  { id: "reports", label: "Reports", icon: "reports", color: "orange" },
-  { id: "settings", label: "Settings", icon: "settings", color: "" },
+  { id: "reports", label: "Reports", icon: "reports", color: "blue" },
+  { id: "settings", label: "Settings", icon: "settings", color: "gray" },
 ];
 
 export function Dashboard({ setPage, tick, school }) {

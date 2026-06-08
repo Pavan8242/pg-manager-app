@@ -16,8 +16,12 @@ export function SettingsPage({ school, updateSchool, toast, logout }) {
 
   function saveProfile() {
     if (name.trim().length < 3) return toast("Enter a valid school name");
-    updateSchool({ name: name.trim(), logo });
-    toast("School profile updated");
+    try {
+      updateSchool({ name: name.trim(), logo });
+      toast("School profile updated");
+    } catch (e) {
+      toast(e.message || "Failed to save. Try a smaller image.");
+    }
   }
 
   function changePassword() {
