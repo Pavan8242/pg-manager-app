@@ -684,10 +684,7 @@ textarea.form-control {
   transform: translateY(-50%);
   width: 17px;
   height: 17px;
-  stroke: var(--text-3);
-  fill: none;
-  stroke-width: 2;
-  stroke-linecap: round;
+  color: var(--text-3);
   pointer-events: none;
 }
 .search-input {
