@@ -88,12 +88,12 @@ function StudentForm({ sheet, close, refresh, toast }) {
     dob: s.dob || "",
     admissionDate: s.admissionDate || DB.today(),
     aadhaar: s.aadhaar || "",
-    parentName: s.parentName || "",
     fatherName: s.fatherName || "",
+    fatherMobile: s.fatherMobile || "",
     motherName: s.motherName || "",
+    motherMobile: s.motherMobile || "",
     guardianName: s.guardianName || "",
-    mobile: s.mobile || "",
-    mobile2: s.mobile2 || "",
+    guardianMobile: s.guardianMobile || "",
     socialCategory: s.socialCategory || "",
     minority: s.minority || "",
     disability: s.disability || "",
@@ -112,14 +112,23 @@ function StudentForm({ sheet, close, refresh, toast }) {
   function save() {
     if (form.name.trim().length < 3) return toast("Enter student full name");
     if (!form.classId) return toast("Select a class");
-    if (form.parentName.trim().length < 3) return toast("Enter parent name");
-    if (!/^\d{10}$/.test(form.mobile.trim()))
-      return toast("Enter a valid 10-digit mobile number");
+    const hasFather = form.fatherName.trim().length >= 2;
+    const hasMother = form.motherName.trim().length >= 2;
+    const hasGuardian = form.guardianName.trim().length >= 2;
+    if (!hasFather && !hasMother && !hasGuardian)
+      return toast("Enter at least one: father, mother or guardian name");
+    const primaryMobile =
+      (hasFather && form.fatherMobile) ||
+      (hasMother && form.motherMobile) ||
+      form.guardianMobile || "";
+    if (primaryMobile && !/^\d{10}$/.test(primaryMobile.trim()))
+      return toast("Mobile numbers must be 10 digits");
     const data = {
       ...form,
       name: form.name.trim(),
-      parentName: form.parentName.trim(),
-      mobile: form.mobile.trim(),
+      fatherName: form.fatherName.trim(),
+      motherName: form.motherName.trim(),
+      guardianName: form.guardianName.trim(),
     };
     sheet.item ? DB.updateStudent(sheet.item.id, data) : DB.addStudent(data);
     toast(sheet.item ? "Student updated" : "Student added");
@@ -180,34 +189,34 @@ function StudentForm({ sheet, close, refresh, toast }) {
         onChange={(v) => set("aadhaar", v)}
       />
       <Input
-        label="Parent Name *"
-        value={form.parentName}
-        onChange={(v) => set("parentName", v)}
-      />
-      <Input
-        label="Parent Mobile *"
-        value={form.mobile}
-        onChange={(v) => set("mobile", v)}
-      />
-      <Input
-        label="Secondary Mobile"
-        value={form.mobile2}
-        onChange={(v) => set("mobile2", v)}
-      />
-      <Input
-        label="Father Name"
+        label="Father Name *"
         value={form.fatherName}
         onChange={(v) => set("fatherName", v)}
       />
       <Input
-        label="Mother Name"
+        label="Father Mobile"
+        value={form.fatherMobile}
+        onChange={(v) => set("fatherMobile", v)}
+      />
+      <Input
+        label="Mother Name *"
         value={form.motherName}
         onChange={(v) => set("motherName", v)}
+      />
+      <Input
+        label="Mother Mobile"
+        value={form.motherMobile}
+        onChange={(v) => set("motherMobile", v)}
       />
       <Input
         label="Guardian Name"
         value={form.guardianName}
         onChange={(v) => set("guardianName", v)}
+      />
+      <Input
+        label="Guardian Mobile"
+        value={form.guardianMobile}
+        onChange={(v) => set("guardianMobile", v)}
       />
       <Field label="Social Category">
         <Select
@@ -387,7 +396,37 @@ function FeeStructureForm({ refresh, toast }) {
   const [feeType, setFeeType] = useState(FEE_TYPES[0]);
   const [label, setLabel] = useState("");
   const [amount, setAmount] = useState("");
+  // editingId: id of the item currently being edited inline, null = add mode
+  const [editingId, setEditingId] = useState(null);
+  const [editFeeType, setEditFeeType] = useState("");
+  const [editLabel, setEditLabel] = useState("");
+  const [editAmount, setEditAmount] = useState("");
+
   const list = classId ? DB.getFeeStructureByClass(classId) : [];
+
+  function startEdit(item) {
+    setEditingId(item.id);
+    setEditFeeType(item.feeType);
+    setEditLabel(item.label);
+    setEditAmount(String(item.amount));
+  }
+
+  function cancelEdit() {
+    setEditingId(null);
+  }
+
+  function saveEdit() {
+    if (!Number(editAmount) || Number(editAmount) <= 0)
+      return toast("Enter a valid amount");
+    DB.updateFeeStructure(editingId, {
+      feeType: editFeeType,
+      label: editLabel.trim() || editFeeType,
+      amount: Number(editAmount),
+    });
+    setEditingId(null);
+    refresh();
+    toast("Fee item updated");
+  }
 
   function add() {
     if (!classId) return toast("Select a class first");
@@ -402,7 +441,7 @@ function FeeStructureForm({ refresh, toast }) {
     setLabel("");
     setAmount("");
     refresh();
-    toast("Fee structure saved");
+    toast("Fee item added");
   }
 
   return (
@@ -410,10 +449,11 @@ function FeeStructureForm({ refresh, toast }) {
       <Field label="Class">
         <Select
           value={classId}
-          onChange={setClassId}
+          onChange={(v) => { setClassId(v); setEditingId(null); }}
           options={optionList(DB.getClasses(), "-- Select Class --")}
         />
       </Field>
+
       {!classId ? (
         <div className="text-muted text-sm text-center" style={{ padding: 16 }}>
           Select a class to view its fee structure
@@ -423,22 +463,86 @@ function FeeStructureForm({ refresh, toast }) {
           No fee structure yet for this class.
         </div>
       ) : (
-        list.map((item) => (
-          <div key={item.id} className="fee-tag">
-            {item.label}: {money(item.amount)}
-            <span
-              className="fee-tag-remove"
-              onClick={() => {
-                DB.deleteFeeStructure(item.id);
-                refresh();
-              }}
+        list.map((item) =>
+          editingId === item.id ? (
+            /* ── Inline edit row ── */
+            <div key={item.id} className="card card-flat" style={{ marginBottom: 8 }}>
+              <div className="font-bold text-sm mb-8" style={{ color: "var(--primary)" }}>
+                Editing: {item.label}
+              </div>
+              <Field label="Fee Type">
+                <Select
+                  value={editFeeType}
+                  onChange={setEditFeeType}
+                  options={FEE_TYPES.map((v) => ({ value: v, label: v }))}
+                />
+              </Field>
+              <Input
+                label="Custom Label (optional)"
+                value={editLabel}
+                onChange={setEditLabel}
+                placeholder="Leave blank to use type"
+              />
+              <Input
+                label={`Amount (${RUPEE})`}
+                type="number"
+                value={editAmount}
+                onChange={setEditAmount}
+              />
+              <div className="flex gap-8" style={{ marginTop: 8 }}>
+                <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={saveEdit}>
+                  Save
+                </button>
+                <button className="btn btn-ghost btn-sm" style={{ flex: 1 }} onClick={cancelEdit}>
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            /* ── Normal display row ── */
+            <div
+              key={item.id}
+              className="card"
+              style={{ marginBottom: 8, padding: "10px 12px" }}
             >
-              ×
-            </span>
-          </div>
-        ))
+              <div className="flex-between">
+                <div>
+                  <span className="font-bold text-sm">{item.label}</span>
+                  <span className="text-muted text-xs" style={{ marginLeft: 6 }}>
+                    {item.feeType}
+                  </span>
+                </div>
+                <span className="font-bold" style={{ color: "var(--primary)" }}>
+                  {money(item.amount)}
+                </span>
+              </div>
+              <div className="flex gap-8" style={{ marginTop: 8 }}>
+                <button
+                  className="btn btn-outline btn-xs"
+                  style={{ flex: 1 }}
+                  onClick={() => startEdit(item)}
+                >
+                  Edit
+                </button>
+                <button
+                  className="btn btn-danger btn-xs"
+                  style={{ flex: 1 }}
+                  onClick={() => {
+                    DB.deleteFeeStructure(item.id);
+                    refresh();
+                    toast("Fee item deleted");
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          )
+        )
       )}
-      <div className="card card-flat">
+
+      {/* Add new item */}
+      <div className="card card-flat" style={{ marginTop: 4 }}>
         <div className="font-bold text-sm mb-8">Add Fee Item</div>
         <Field label="Fee Type">
           <Select
@@ -468,24 +572,28 @@ function FeeStructureForm({ refresh, toast }) {
 }
 
 /* ── FEE COLLECT FORM ── */
-function FeeCollectForm({ close, refresh, toast }) {
-  const [classId, setClassId] = useState("");
-  const [studentId, setStudentId] = useState("");
+function FeeCollectForm({ sheet, close, refresh, toast }) {
+  const prefill = sheet?.prefill || {};
+  const [classId, setClassId] = useState(prefill.classId || "");
+  const [studentId, setStudentId] = useState(prefill.studentId || "");
   const [date, setDate] = useState(DB.today());
   const [receiptNo, setReceiptNo] = useState("");
+  const [paymentMode, setPaymentMode] = useState("Cash");
   const [amounts, setAmounts] = useState({});
   const students = classId ? DB.getStudentsByClass(classId) : [];
   const structure = classId ? DB.getFeeStructureByClass(classId) : [];
+  const hasStructure = structure.length > 0;
 
   function save() {
     if (!classId || !studentId || !date)
       return toast("Select class, student and date");
+    if (!hasStructure)
+      return toast("No fee structure for this class. Set it up first.");
     let saved = 0;
     for (const item of structure) {
       const amt = Number(amounts[item.id] || 0);
       if (amt > 0) {
-        if (amt > Number(item.amount))
-          return toast("Paid amount cannot exceed total amount");
+        // amt can exceed remaining (advance payment) — no cap, just record it
         DB.addFee({
           studentId,
           structureId: item.id,
@@ -495,6 +603,7 @@ function FeeCollectForm({ close, refresh, toast }) {
           paidAmount: amt,
           date,
           receiptNo,
+          paymentMode,
         });
         saved++;
       }
@@ -518,27 +627,9 @@ function FeeCollectForm({ close, refresh, toast }) {
           options={optionList(DB.getClasses(), "-- Select Class --")}
         />
       </Field>
-      <Field label="Student *">
-        <Select
-          value={studentId}
-          onChange={setStudentId}
-          options={optionList(
-            students,
-            classId ? "-- Select Student --" : "-- Select Class First --",
-          ).map((o) => ({
-            ...o,
-            label: o.value
-              ? students.find((s) => s.id === o.value)?.name +
-                (students.find((s) => s.id === o.value)?.rollNo
-                  ? " (Roll " +
-                    students.find((s) => s.id === o.value).rollNo +
-                    ")"
-                  : "")
-              : o.label,
-          }))}
-        />
-      </Field>
-      {studentId && !structure.length && (
+
+      {/* Block if class chosen but no fee structure */}
+      {classId && !hasStructure && (
         <div className="prereq-banner" style={{ marginBottom: 12 }}>
           <svg
             width="20"
@@ -556,40 +647,110 @@ function FeeCollectForm({ close, refresh, toast }) {
           </svg>
           <div style={{ flex: 1 }}>
             <div className="prereq-text">
-              No fee structure set for this class.
+              No fee structure for this class.
             </div>
             <div className="prereq-text" style={{ marginTop: 4, fontSize: 12 }}>
-              Go to Fees → Structure to add fee items for this class first.
+              Set up a fee structure first before collecting fees.
             </div>
           </div>
         </div>
       )}
-      {studentId &&
-        structure.map((item) => (
-          <div key={item.id} className="card card-flat">
-            <div className="flex-between mb-8">
-              <div className="font-bold text-sm">{item.label}</div>
-              <div className="text-muted text-sm">
-                Total: {money(item.amount)}
-              </div>
-            </div>
-            <Input
-              label={`Amount Paying (${RUPEE})`}
-              type="number"
-              value={amounts[item.id] || ""}
-              onChange={(v) => setAmounts({ ...amounts, [item.id]: v })}
+
+      {/* Only show student + fee items if structure exists */}
+      {classId && hasStructure && (
+        <>
+          <Field label="Student *">
+            <Select
+              value={studentId}
+              onChange={setStudentId}
+              options={optionList(
+                students,
+                "-- Select Student --",
+              ).map((o) => ({
+                ...o,
+                label: o.value
+                  ? students.find((s) => s.id === o.value)?.name +
+                    (students.find((s) => s.id === o.value)?.rollNo
+                      ? " (Roll " +
+                        students.find((s) => s.id === o.value).rollNo +
+                        ")"
+                      : "")
+                  : o.label,
+              }))}
             />
-          </div>
-        ))}
-      <Input label="Date *" type="date" value={date} onChange={setDate} />
-      <Input
-        label="Receipt No. (optional)"
-        value={receiptNo}
-        onChange={setReceiptNo}
-      />
-      <button className="btn btn-primary" onClick={save}>
-        Save Fee Collection
-      </button>
+          </Field>
+
+          {studentId &&
+            structure.map((item) => {
+              // Show already paid amount for context
+              const alreadyPaid = DB.getFeesByStudent(studentId)
+                .filter((f) => f.structureId === item.id)
+                .reduce((s, f) => s + Number(f.paidAmount || 0), 0);
+              const remaining = Math.max(0, Number(item.amount) - alreadyPaid);
+              return (
+                <div key={item.id} className="card card-flat">
+                  <div className="flex-between mb-8">
+                    <div className="font-bold text-sm">{item.label}</div>
+                    <div className="text-muted text-sm">
+                      {alreadyPaid > 0 ? (
+                        <>
+                          <span style={{ color: "var(--success)" }}>{money(alreadyPaid)} paid</span>
+                          {" · "}
+                          <span style={{ color: remaining > 0 ? "var(--warning)" : "var(--success)" }}>
+                            {remaining > 0 ? `${money(remaining)} left` : "Cleared"}
+                          </span>
+                        </>
+                      ) : (
+                        <>Total: {money(item.amount)}</>
+                      )}
+                    </div>
+                  </div>
+                  <Input
+                    label={
+                      remaining > 0
+                        ? `Amount Paying (${RUPEE})`
+                        : `Advance / Extra Amount (${RUPEE})`
+                    }
+                    type="number"
+                    value={amounts[item.id] || ""}
+                    onChange={(v) => setAmounts({ ...amounts, [item.id]: v })}
+                    placeholder={remaining > 0 ? `Remaining: ${money(remaining)}` : "Optional advance"}
+                  />
+                  {/* Live feedback if entered amount exceeds remaining */}
+                  {(() => {
+                    const entered = Number(amounts[item.id] || 0);
+                    if (entered > 0 && entered > remaining && remaining >= 0) {
+                      const advance = entered - remaining;
+                      return (
+                        <div className="text-xs" style={{ color: "var(--primary)", marginTop: -6, marginBottom: 4 }}>
+                          ↑ {money(advance)} advance included
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
+                </div>
+              );
+            })}
+
+          <Input label="Date *" type="date" value={date} onChange={setDate} />
+          <Field label="Payment Mode">
+            <Select
+              value={paymentMode}
+              onChange={setPaymentMode}
+              options={PAYMENT_MODES.map((v) => ({ value: v, label: v }))}
+            />
+          </Field>
+          <Input
+            label="Receipt No. (optional)"
+            value={receiptNo}
+            onChange={setReceiptNo}
+          />
+          <button className="btn btn-primary" onClick={save}>
+            Save Fee Collection
+          </button>
+        </>
+      )}
     </>
   );
 }
@@ -845,6 +1006,10 @@ function ExamCopyForm({ sheet, close, refresh, toast }) {
 function MarksForm({ sheet, close, refresh, toast }) {
   const exam = sheet.item;
   const students = DB.getStudentsByClass(exam.classId);
+  // First student expanded by default
+  const [expandedId, setExpandedId] = useState(
+    students.length > 0 ? students[0].id : null,
+  );
   const [marks, setMarks] = useState(() => {
     const next = {};
     students.forEach((s) =>
@@ -881,6 +1046,19 @@ function MarksForm({ sheet, close, refresh, toast }) {
     close();
   }
 
+  // Quick summary for collapsed view: total marks entered / total subjects
+  function studentSummary(s) {
+    const entered = exam.subjects.filter(
+      (sub) => marks[`${s.id}_${sub}`] !== "",
+    );
+    if (!entered.length) return "No marks entered";
+    const total = entered.reduce(
+      (sum, sub) => sum + Number(marks[`${s.id}_${sub}`] || 0),
+      0,
+    );
+    return `${entered.length}/${exam.subjects.length} subjects · ${total} marks`;
+  }
+
   return (
     <>
       <div className="text-sm text-muted mb-8">
@@ -889,33 +1067,98 @@ function MarksForm({ sheet, close, refresh, toast }) {
       {!students.length ? (
         <Empty title="No students in this class" />
       ) : (
-        students.map((s) => (
-          <div key={s.id} className="card card-flat">
-            <div className="font-bold mb-8">
-              {s.name}
-              {s.rollNo ? ` (Roll ${s.rollNo})` : ""}
-            </div>
+        students.map((s) => {
+          const isOpen = expandedId === s.id;
+          return (
             <div
-              style={{
-                display: "grid",
-                gridTemplateColumns: "1fr 1fr",
-                gap: 8,
-              }}
+              key={s.id}
+              className="card"
+              style={{ marginBottom: 8, padding: 0, overflow: "hidden" }}
             >
-              {exam.subjects.map((sub) => (
-                <Input
-                  key={sub}
-                  label={`${sub} (/${exam.maxMark})`}
-                  type="number"
-                  value={marks[`${s.id}_${sub}`]}
-                  onChange={(v) =>
-                    setMarks({ ...marks, [`${s.id}_${sub}`]: v })
-                  }
-                />
-              ))}
+              {/* Header row — always visible, tap to expand/collapse */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  padding: "12px 14px",
+                  cursor: "pointer",
+                  background: isOpen ? "var(--primary-light)" : "var(--surface)",
+                  borderBottom: isOpen ? "1px solid var(--border)" : "none",
+                }}
+                onClick={() => setExpandedId(isOpen ? null : s.id)}
+              >
+                <div>
+                  <div
+                    className="font-bold"
+                    style={{
+                      fontSize: 14,
+                      color: isOpen ? "var(--primary)" : "var(--text)",
+                    }}
+                  >
+                    {s.name}
+                    {s.rollNo ? (
+                      <span
+                        className="text-muted"
+                        style={{ fontWeight: 400, marginLeft: 5, fontSize: 12 }}
+                      >
+                        Roll {s.rollNo}
+                      </span>
+                    ) : null}
+                  </div>
+                  {!isOpen && (
+                    <div className="text-xs text-muted" style={{ marginTop: 2 }}>
+                      {studentSummary(s)}
+                    </div>
+                  )}
+                </div>
+                {/* Chevron */}
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke={isOpen ? "var(--primary)" : "var(--text-3)"}
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{
+                    flexShrink: 0,
+                    transition: "transform 0.2s",
+                    transform: isOpen ? "rotate(180deg)" : "rotate(0deg)",
+                  }}
+                >
+                  <path d="M6 9l6 6 6-6" />
+                </svg>
+              </div>
+
+              {/* Expanded input grid */}
+              {isOpen && (
+                <div style={{ padding: "12px 14px" }}>
+                  <div
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: "1fr 1fr",
+                      gap: 8,
+                    }}
+                  >
+                    {exam.subjects.map((sub) => (
+                      <Input
+                        key={sub}
+                        label={`${sub} (/${exam.maxMark})`}
+                        type="number"
+                        value={marks[`${s.id}_${sub}`]}
+                        onChange={(v) =>
+                          setMarks({ ...marks, [`${s.id}_${sub}`]: v })
+                        }
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        ))
+          );
+        })
       )}
       <button className="btn btn-primary" onClick={save}>
         Save Marks
@@ -937,12 +1180,12 @@ function StudentProfile({ student }) {
     "gender",
     "bloodGroup",
     "aadhaar",
-    "parentName",
-    "mobile",
-    "mobile2",
     "fatherName",
+    "fatherMobile",
     "motherName",
+    "motherMobile",
     "guardianName",
+    "guardianMobile",
     "socialCategory",
     "minority",
     "disability",
@@ -1103,7 +1346,7 @@ export function SheetHost({
         {sheet.type === "staff" && <StaffForm {...props} />}
         {sheet.type === "staffProfile" && <StaffProfile staff={sheet.item} />}
         {sheet.type === "feeStructure" && <FeeStructureForm {...props} />}
-        {sheet.type === "feeCollect" && <FeeCollectForm {...props} />}
+        {sheet.type === "feeCollect" && <FeeCollectForm sheet={sheet} close={close} refresh={refresh} toast={toast} />}
         {sheet.type === "expense" && <ExpenseForm {...props} />}
         {sheet.type === "examCreate" && <ExamCreateForm {...props} />}
         {sheet.type === "examCopy" && <ExamCopyForm {...props} />}

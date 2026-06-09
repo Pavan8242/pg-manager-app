@@ -17,6 +17,7 @@ import {
   FiBarChart2,
   FiDollarSign,
   FiGift,
+  FiSun,
 } from "react-icons/fi";
 import { MdCurrencyRupee } from "react-icons/md";
 
@@ -116,4 +117,8 @@ export function ReportsIcon({ size = 20 }) {
 
 export function FeesIcon({ size = 20 }) {
   return <MdCurrencyRupee size={size} />;
+}
+
+export function HolidayIcon({ size = 20 }) {
+  return <FiSun size={size} />;
 }

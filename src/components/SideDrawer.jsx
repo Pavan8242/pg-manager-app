@@ -12,6 +12,7 @@ import {
   AttendanceIcon,
   ExamsIcon,
   ReportsIcon,
+  HolidayIcon,
 } from "./Icons.jsx";
 
 const DRAWER_ITEMS = [
@@ -24,6 +25,7 @@ const DRAWER_ITEMS = [
   { id: "attendance", label: "Attendance", icon: "attendance" },
   { id: "exams", label: "Exams & Marks", icon: "exams" },
   { id: "reports", label: "Reports", icon: "reports" },
+  { id: "holidays", label: "Holidays", icon: "holidays" },
   { id: "settings", label: "Settings", icon: "settings" },
 ];
 
@@ -38,6 +40,7 @@ export function DrawerIcon({ name }) {
     case "attendance": return <AttendanceIcon size={20} />;
     case "exams":      return <ExamsIcon size={20} />;
     case "reports":    return <ReportsIcon size={20} />;
+    case "holidays":   return <HolidayIcon size={20} />;
     case "settings":   return <SettingsIcon size={20} />;
     default:           return <HomeIcon size={20} />;
   }

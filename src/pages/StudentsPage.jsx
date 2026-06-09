@@ -100,7 +100,7 @@ export function StudentsPage({ tick, refresh, toast, openSheet, askConfirm }) {
               }
               title={s.name}
               sub={`${cls?.displayName || "—"}${s.rollNo ? " · Roll " + s.rollNo : ""}`}
-              extra={`📱 ${s.mobile}`}
+              extra={`📱 ${s.fatherMobile || s.motherMobile || s.guardianMobile || "—"}${s.fatherName ? " · " + s.fatherName : s.motherName ? " · " + s.motherName : s.guardianName ? " · " + s.guardianName : ""}`}
               actions={
                 <>
                   <button

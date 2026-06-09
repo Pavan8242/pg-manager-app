@@ -4,40 +4,259 @@ import { money } from "../utils.js";
 import {
   Section,
   Empty,
-  Search,
   StatCard,
   PrereqBanner,
 } from "../components/UI.jsx";
 
-export function FeesPage({ tick, refresh, toast, openSheet, askConfirm }) {
-  const [search, setSearch] = useState("");
-  const allFees = useMemo(() => DB.getFees(), [tick]);
-  const fees = useMemo(
-    () =>
-      allFees.filter((fee) => {
-        const s = DB.getStudentById(fee.studentId);
-        return !search || s?.name.toLowerCase().includes(search.toLowerCase());
-      }),
-    [allFees, search],
+/* ── STUDENT FEE ROW ── */
+function StudentFeeRow({ student, classId, onSelect }) {
+  const fees = DB.getFeesByStudent(student.id);
+  const structure = DB.getFeeStructureByClass(classId);
+
+  const totalOwed = structure.reduce((s, item) => s + Number(item.amount || 0), 0);
+  const totalPaid = fees.reduce((s, f) => s + Number(f.paidAmount || 0), 0);
+  const pending = Math.max(0, totalOwed - totalPaid);
+  const advance = Math.max(0, totalPaid - totalOwed);
+  const fullyPaid = totalOwed > 0 && pending === 0; // includes overpaid
+
+  return (
+    <div
+      className="list-item"
+      style={{ cursor: "pointer" }}
+      onClick={() => onSelect(student)}
+    >
+      <div
+        className="avatar"
+        style={fullyPaid ? { background: "var(--success-light)", color: "var(--success)" } : {}}
+      >
+        {student.photo
+          ? <img src={student.photo} alt={student.name} />
+          : student.name.charAt(0)}
+      </div>
+      <div className="item-info">
+        <div className="item-name">{student.name}</div>
+        <div className="item-sub">
+          {student.rollNo ? `Roll ${student.rollNo} · ` : ""}
+          {fullyPaid
+            ? advance > 0
+              ? `Paid · ${money(advance)} advance`
+              : "All fees paid"
+            : totalOwed > 0
+              ? `Pending: ${money(pending)}`
+              : "No fee structure"}
+        </div>
+      </div>
+      <div style={{ flexShrink: 0 }}>
+        {fullyPaid ? (
+          <span
+            title={advance > 0 ? `Fully paid · ${money(advance)} advance` : "Fully Paid"}
+            style={{
+              fontSize: 20,
+              color: "var(--success)",
+              fontWeight: 700,
+              letterSpacing: -2,
+            }}
+          >
+            ✓✓
+          </span>
+        ) : totalOwed > 0 ? (
+          <span className="badge badge-orange">{money(pending)}</span>
+        ) : (
+          <span className="badge badge-gray">—</span>
+        )}
+      </div>
+    </div>
   );
+}
 
-  const paid = allFees.reduce((s, f) => s + Number(f.paidAmount || 0), 0);
-  const total = allFees.reduce((s, f) => s + Number(f.totalAmount || 0), 0);
-  const hasClasses = DB.getClasses().length > 0;
-  const hasStudents = DB.getStudents().length > 0;
+/* ── FEE BREAKUP SHEET (inline modal inside page) ── */
+function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, refresh, toast }) {
+  const fees = DB.getFeesByStudent(student.id);
+  const structure = DB.getFeeStructureByClass(classId);
 
-  function remove(id) {
-    askConfirm("Delete Fee Record", "Delete this fee record?", () => {
+  const totalOwed = structure.reduce((s, item) => s + Number(item.amount || 0), 0);
+  const totalPaid = fees.reduce((s, f) => s + Number(f.paidAmount || 0), 0);
+  const pending = Math.max(0, totalOwed - totalPaid);
+  const advance = Math.max(0, totalPaid - totalOwed);
+
+  function deleteRecord(id) {
+    askConfirm("Delete Record", "Delete this fee record?", () => {
       DB.deleteFee(id);
       toast("Deleted");
       refresh();
     });
   }
 
-  function openCollect() {
+  return (
+    <div
+      className="overlay active"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="sheet">
+        <div className="sheet-handle" />
+        <div className="sheet-header">
+          <div className="sheet-title">Fee Details</div>
+          <button className="sheet-close" onClick={onClose}>
+            <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+
+        {/* Student info */}
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 16 }}>
+          <div className="avatar" style={{ width: 48, height: 48, fontSize: 20, flexShrink: 0 }}>
+            {student.photo ? <img src={student.photo} alt={student.name} /> : student.name.charAt(0)}
+          </div>
+          <div>
+            <div className="font-bold" style={{ fontSize: 16 }}>{student.name}</div>
+            {student.rollNo && (
+              <div className="text-sm text-muted">Roll {student.rollNo}</div>
+            )}
+          </div>
+        </div>
+
+        {/* Summary stats */}
+        <div className="stat-grid" style={{ marginBottom: 14 }}>
+          <StatCard label="Paid" value={money(totalPaid)} cls="green" />
+          {advance > 0 ? (
+            <StatCard label="Advance" value={money(advance)} cls="" />
+          ) : (
+            <StatCard label="Pending" value={money(pending)} cls={pending > 0 ? "orange" : ""} />
+          )}
+        </div>
+        {advance > 0 && (
+          <div
+            className="prereq-banner"
+            style={{
+              background: "var(--primary-light)",
+              border: "1px solid rgba(21,101,192,0.2)",
+              marginBottom: 12,
+            }}
+          >
+            <div style={{ flex: 1 }}>
+              <div className="prereq-text" style={{ color: "var(--primary)" }}>
+                {money(advance)} advance balance — student has paid more than the fee structure total.
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Fee structure overview */}
+        {structure.length > 0 && (
+          <div className="card card-flat" style={{ marginBottom: 12 }}>
+            <div className="font-bold text-sm mb-8">Fee Structure</div>
+            {structure.map((item) => {
+              const itemPaid = fees
+                .filter((f) => f.structureId === item.id)
+                .reduce((s, f) => s + Number(f.paidAmount || 0), 0);
+              const itemPending = Math.max(0, Number(item.amount) - itemPaid);
+              const itemAdvance = Math.max(0, itemPaid - Number(item.amount));
+              return (
+                <div key={item.id} className="flex-between" style={{ padding: "5px 0", borderBottom: "1px solid var(--border)" }}>
+                  <span className="text-sm">{item.label}</span>
+                  <span className="text-sm">
+                    <span style={{ color: "var(--success)", fontWeight: 600 }}>{money(itemPaid)}</span>
+                    <span className="text-muted"> / {money(item.amount)}</span>
+                    {itemPending > 0 && (
+                      <span style={{ color: "var(--warning)", marginLeft: 4, fontSize: 11 }}>
+                        ({money(itemPending)} due)
+                      </span>
+                    )}
+                    {itemAdvance > 0 && (
+                      <span style={{ color: "var(--primary)", marginLeft: 4, fontSize: 11 }}>
+                        (+{money(itemAdvance)} advance)
+                      </span>
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Payment history */}
+        <div className="font-bold text-sm mb-8">Payment History</div>
+        {fees.length === 0 ? (
+          <div className="text-muted text-sm" style={{ padding: "8px 0", marginBottom: 12 }}>
+            No payments recorded yet.
+          </div>
+        ) : (
+          fees.map((fee) => (
+            <div key={fee.id} className="card" style={{ marginBottom: 8 }}>
+              <div className="flex-between mb-8">
+                <div>
+                  <div className="font-bold text-sm">{fee.label || fee.feeType}</div>
+                  <div className="text-xs text-muted">
+                    {DB.fmtDate(fee.date)}
+                    {fee.receiptNo && ` · #${fee.receiptNo}`}
+                    {fee.paymentMode && ` · ${fee.paymentMode}`}
+                  </div>
+                </div>
+                <span className={`badge ${Number(fee.paidAmount) < Number(fee.totalAmount) ? "badge-orange" : "badge-green"}`}>
+                  {money(fee.paidAmount)}
+                </span>
+              </div>
+              <div className="flex-between">
+                <span className="text-xs text-muted">
+                  of {money(fee.totalAmount)}
+                </span>
+                <button
+                  className="btn btn-danger btn-xs"
+                  onClick={() => deleteRecord(fee.id)}
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))
+        )}
+
+        <button className="btn btn-primary mt-12" onClick={onCollect}>
+          + Collect Fee
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ── FEES PAGE ── */
+export function FeesPage({ tick, refresh, toast, openSheet, askConfirm }) {
+  const classes = useMemo(() => DB.getClasses(), [tick]);
+  const [selectedClassId, setSelectedClassId] = useState(() => {
+    // Default to first class
+    const cls = DB.getClasses();
+    return cls.length > 0 ? cls[0].id : "";
+  });
+  const [selectedStudent, setSelectedStudent] = useState(null);
+
+  // Keep selectedClassId in sync when classes load
+  const classId = selectedClassId || (classes.length > 0 ? classes[0].id : "");
+
+  const students = useMemo(
+    () => (classId ? DB.getStudentsByClass(classId) : []),
+    [tick, classId],
+  );
+
+  const allFees = useMemo(() => DB.getFees(), [tick]);
+  const hasClasses = classes.length > 0;
+  const hasStudents = DB.getStudents().length > 0;
+  const hasStructure = classId ? DB.getFeeStructureByClass(classId).length > 0 : false;
+
+  // Overall stats across all classes
+  const paid = allFees.reduce((s, f) => s + Number(f.paidAmount || 0), 0);
+  const totalOwedAll = useMemo(() => {
+    return DB.getStudents().reduce((sum, s) => {
+      const struct = DB.getFeeStructureByClass(s.classId);
+      return sum + struct.reduce((ss, item) => ss + Number(item.amount || 0), 0);
+    }, 0);
+  }, [tick]);
+  const pending = Math.max(0, totalOwedAll - paid);
+
+  function openCollect(preStudentId) {
     if (!hasClasses) return toast("Add a class first, then add students");
     if (!hasStudents) return toast("Add students before collecting fees");
-    openSheet({ type: "feeCollect" });
+    if (!hasStructure)
+      return toast("Set up a fee structure for this class first");
+    openSheet({ type: "feeCollect", prefill: { classId, studentId: preStudentId || "" } });
   }
 
   function openStructure() {
@@ -53,11 +272,15 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm }) {
           <button className="btn btn-outline btn-sm" onClick={openStructure}>
             Structure
           </button>
-          <button className="btn btn-primary btn-sm" onClick={openCollect}>
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={() => openCollect()}
+          >
             + Collect
           </button>
         </div>
       </Section>
+
       {!hasClasses && (
         <PrereqBanner
           message="Add classes and students before managing fees."
@@ -72,83 +295,80 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm }) {
           onAction={() => openSheet({ type: "student" })}
         />
       )}
+      {hasClasses && hasStudents && !hasStructure && classId && (
+        <PrereqBanner
+          message="No fee structure set for this class. Set it up before collecting fees."
+          action="Set Up Structure"
+          onAction={openStructure}
+        />
+      )}
+
+      {/* Summary stats */}
       <div className="stat-grid">
         <StatCard label="Collected" value={money(paid)} cls="green" />
-        <StatCard
-          label="Pending"
-          value={money(Math.max(0, total - paid))}
-          cls="orange"
-        />
+        <StatCard label="Pending" value={money(pending)} cls="orange" />
       </div>
-      <Search
-        value={search}
-        onChange={setSearch}
-        placeholder="Search student..."
-      />
-      {!fees.length ? (
+
+      {/* Class chips */}
+      {hasClasses && (
+        <div className="chip-row">
+          {classes.map((cls) => (
+            <button
+              key={cls.id}
+              className={`chip${classId === cls.id ? " active" : ""}`}
+              onClick={() => setSelectedClassId(cls.id)}
+            >
+              {cls.displayName}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Student list for selected class */}
+      {hasClasses && hasStudents && classId && (
+        <>
+          {students.length === 0 ? (
+            <Empty
+              title="No students in this class"
+              sub="Add students to see fee status"
+              icon="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"
+            />
+          ) : (
+            students.map((student) => (
+              <StudentFeeRow
+                key={student.id}
+                student={student}
+                classId={classId}
+                onSelect={setSelectedStudent}
+              />
+            ))
+          )}
+        </>
+      )}
+
+      {!hasClasses && !hasStudents && (
         <Empty
           title="No fee records"
-          sub="Tap + Collect Fee to add"
+          sub="Add classes and students to get started"
           icon="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"
         />
-      ) : (
-        fees.map((fee) => {
-          const student = DB.getStudentById(fee.studentId);
-          const pending = Math.max(
-            0,
-            Number(fee.totalAmount) - Number(fee.paidAmount),
-          );
-          const pct =
-            fee.totalAmount > 0
-              ? Math.min(
-                  100,
-                  Math.round((fee.paidAmount / fee.totalAmount) * 100),
-                )
-              : 0;
-          return (
-            <div key={fee.id} className="card fade-in">
-              <div className="flex-between mb-8">
-                <div>
-                  <div className="font-bold">
-                    {student?.name || "Deleted Student"}
-                  </div>
-                  <div className="text-sm text-muted">
-                    {fee.label || fee.feeType} · {DB.fmtDate(fee.date)}
-                  </div>
-                </div>
-                <span
-                  className={`badge ${pending ? "badge-orange" : "badge-green"}`}
-                >
-                  {pending ? money(pending) + " due" : "Paid ✓"}
-                </span>
-              </div>
-              <div className="text-sm text-muted mb-8">
-                Paid:{" "}
-                <b style={{ color: "var(--success)" }}>
-                  {money(fee.paidAmount)}
-                </b>{" "}
-                / Total: <b>{money(fee.totalAmount)}</b>
-                {fee.receiptNo && (
-                  <span className="text-muted"> · #{fee.receiptNo}</span>
-                )}
-              </div>
-              <div className="progress-track mb-8">
-                <div
-                  className={`progress-fill ${pending ? "" : "green"}`}
-                  style={{ width: `${pct}%` }}
-                />
-              </div>
-              <div className="text-right">
-                <button
-                  className="btn btn-danger btn-xs"
-                  onClick={() => remove(fee.id)}
-                >
-                  Delete
-                </button>
-              </div>
-            </div>
-          );
-        })
+      )}
+
+      {/* Student fee detail overlay */}
+      {selectedStudent && (
+        <StudentFeeDetail
+          key={selectedStudent.id + tick}
+          student={selectedStudent}
+          classId={classId}
+          onClose={() => setSelectedStudent(null)}
+          onCollect={() => {
+            setSelectedStudent(null);
+            openCollect(selectedStudent.id);
+          }}
+          askConfirm={askConfirm}
+          refresh={refresh}
+          toast={toast}
+        />
       )}
     </>
   );

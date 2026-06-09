@@ -18,11 +18,13 @@ import { AttendancePage } from "./pages/AttendancePage.jsx";
 import { ExamsPage } from "./pages/ExamsPage.jsx";
 import { ReportsPage } from "./pages/ReportsPage.jsx";
 import { SettingsPage } from "./pages/SettingsPage.jsx";
+import { HolidaysPage } from "./pages/HolidaysPage.jsx";
 
 export function App() {
   const [school, setSchool] = useState(null);
   const [authView, setAuthView] = useState("start");
   const [page, setPage] = useState("dashboard");
+  const [prevPage, setPrevPage] = useState(null);
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(null);
   const [toast, setToast] = useState("");
@@ -36,6 +38,13 @@ export function App() {
   };
   const askConfirm = (title, message, onConfirm) =>
     setConfirm({ title, message, onConfirm });
+
+  // Smooth page navigation
+  function navigateTo(p) {
+    if (p === page) return;
+    setPrevPage(page);
+    setPage(p);
+  }
 
   // Auto-login from last session
   useEffect(() => {
@@ -63,7 +72,7 @@ export function App() {
         return;
       }
       if (school && page !== "dashboard") {
-        setPage("dashboard");
+        navigateTo("dashboard");
         return;
       }
       if (backPressedOnce) {
@@ -91,7 +100,7 @@ export function App() {
     DB.setSchool(s.id);
     localStorage.setItem("lastSchoolId", s.id);
     setSchool(s);
-    setPage("dashboard");
+    navigateTo("dashboard");
     refresh();
   }
 
@@ -133,39 +142,44 @@ export function App() {
       <Topbar
         school={school}
         page={page}
-        goBack={() => setPage("dashboard")}
+        goBack={() => navigateTo("dashboard")}
         openMenu={() => setDrawer(true)}
       />
       <main className="page-content">
-        {page === "dashboard" && (
-          <Dashboard setPage={setPage} tick={tick} school={school} />
-        )}
-        {page === "classes" && <ClassesPage {...pageProps} />}
-        {page === "students" && <StudentsPage {...pageProps} />}
-        {page === "staff" && <StaffPage {...pageProps} />}
-        {page === "fees" && <FeesPage {...pageProps} />}
-        {page === "expenses" && <ExpensesPage {...pageProps} />}
-        {page === "attendance" && (
-          <AttendancePage tick={tick} refresh={refresh} toast={notify} />
-        )}
-        {page === "exams" && <ExamsPage {...pageProps} />}
-        {page === "reports" && (
-          <ReportsPage tick={tick} toast={notify} school={school} />
-        )}
-        {page === "settings" && (
-          <SettingsPage
-            school={school}
-            updateSchool={updateSchool}
-            toast={notify}
-            logout={logout}
-          />
-        )}
+        <div key={page} className="page-slide">
+          {page === "dashboard" && (
+            <Dashboard setPage={navigateTo} school={school} />
+          )}
+          {page === "classes" && <ClassesPage {...pageProps} />}
+          {page === "students" && <StudentsPage {...pageProps} />}
+          {page === "staff" && <StaffPage {...pageProps} />}
+          {page === "fees" && <FeesPage {...pageProps} />}
+          {page === "expenses" && <ExpensesPage {...pageProps} />}
+          {page === "attendance" && (
+            <AttendancePage tick={tick} refresh={refresh} toast={notify} />
+          )}
+          {page === "exams" && <ExamsPage {...pageProps} />}
+          {page === "reports" && (
+            <ReportsPage tick={tick} toast={notify} school={school} />
+          )}
+          {page === "holidays" && (
+            <HolidaysPage {...pageProps} />
+          )}
+          {page === "settings" && (
+            <SettingsPage
+              school={school}
+              updateSchool={updateSchool}
+              toast={notify}
+              logout={logout}
+            />
+          )}
+        </div>
       </main>
       {drawer && (
         <SideDrawer
           page={page}
           setPage={(p) => {
-            setPage(p);
+            navigateTo(p);
             setDrawer(false);
           }}
           close={() => setDrawer(false)}

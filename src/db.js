@@ -90,6 +90,8 @@ export const DB = (() => {
       "staffAttendance",
       "exams",
       "marks",
+      "holidays",
+      "dashboardOrder",
     ].forEach((k) => {
       localStorage.removeItem(id + "_" + k);
     });
@@ -250,6 +252,15 @@ export const DB = (() => {
     list.push(item);
     set("feeStructure", list);
     return item;
+  }
+
+  function updateFeeStructure(id, data) {
+    const list = getFeeStructure();
+    const idx = list.findIndex((f) => f.id === id);
+    if (idx > -1) {
+      list[idx] = { ...list[idx], ...data };
+      set("feeStructure", list);
+    }
   }
 
   function deleteFeeStructure(id) {
@@ -443,6 +454,49 @@ export const DB = (() => {
   }
 
   // ============================================================
+  // HOLIDAYS
+  // ============================================================
+  function getHolidays() {
+    return get("holidays");
+  }
+
+  function addHoliday(data) {
+    const list = getHolidays();
+    const item = { id: uid(), ...data };
+    list.push(item);
+    set("holidays", list);
+    return item;
+  }
+
+  function updateHoliday(id, data) {
+    const list = getHolidays();
+    const idx = list.findIndex((h) => h.id === id);
+    if (idx > -1) {
+      list[idx] = { ...list[idx], ...data };
+      set("holidays", list);
+    }
+  }
+
+  function deleteHoliday(id) {
+    set("holidays", getHolidays().filter((h) => h.id !== id));
+  }
+
+  // ============================================================
+  // DASHBOARD ORDER
+  // ============================================================
+  function getDashboardOrder() {
+    try {
+      return JSON.parse(localStorage.getItem(key("dashboardOrder"))) || null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveDashboardOrder(order) {
+    localStorage.setItem(key("dashboardOrder"), JSON.stringify(order));
+  }
+
+  // ============================================================
   // BACKUP / RESTORE
   // ============================================================
   function exportBackup() {
@@ -466,6 +520,7 @@ export const DB = (() => {
         "staffAttendance",
         "exams",
         "marks",
+        "holidays",
       ].forEach((k) => {
         data.schoolData[s.id][k] =
           JSON.parse(localStorage.getItem(s.id + "_" + k)) || [];
@@ -532,6 +587,7 @@ export const DB = (() => {
     getFeeStructure,
     getFeeStructureByClass,
     addFeeStructure,
+    updateFeeStructure,
     deleteFeeStructure,
     getFees,
     getFeesByStudent,
@@ -563,5 +619,11 @@ export const DB = (() => {
     deleteMark,
     exportBackup,
     importBackup,
+    getHolidays,
+    addHoliday,
+    updateHoliday,
+    deleteHoliday,
+    getDashboardOrder,
+    saveDashboardOrder,
   };
 })();

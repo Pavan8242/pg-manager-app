@@ -29,14 +29,18 @@ function StudentsReport({ classes, classId, setClassId, exportRows }) {
         className="btn btn-outline btn-sm mb-8"
         onClick={() =>
           exportRows("students.csv", [
-            ["Name", "Class", "Roll", "PEN", "Parent", "Mobile"],
+            ["Name", "Class", "Roll", "PEN", "Father", "Father Mobile", "Mother", "Mother Mobile", "Guardian", "Guardian Mobile"],
             ...rows.map((s) => [
               s.name,
               DB.getClassById(s.classId)?.displayName,
               s.rollNo,
               s.pen,
-              s.parentName,
-              s.mobile,
+              s.fatherName,
+              s.fatherMobile,
+              s.motherName,
+              s.motherMobile,
+              s.guardianName,
+              s.guardianMobile,
             ]),
           ])
         }
@@ -44,14 +48,14 @@ function StudentsReport({ classes, classId, setClassId, exportRows }) {
         Export CSV
       </button>
       <RptTable
-        headers={["#", "Name", "Class", "Roll", "Parent", "Mobile"]}
+        headers={["#", "Name", "Class", "Roll", "Father/Mother", "Mobile"]}
         rows={rows.map((s, i) => [
           i + 1,
           s.name,
           DB.getClassById(s.classId)?.displayName || "—",
           s.rollNo || "—",
-          s.parentName,
-          s.mobile,
+          s.fatherName || s.motherName || s.guardianName || "—",
+          s.fatherMobile || s.motherMobile || s.guardianMobile || "—",
         ])}
       />
     </>
@@ -291,23 +295,25 @@ function ResultsReport({
   const students = classId ? DB.getStudentsByClass(classId) : DB.getStudents();
   const rows = students
     .map((s) => {
-      const marks = DB.getMarks().filter(
+      const allMarks = DB.getMarks().filter(
         (m) => m.studentId === s.id && (!examId || m.examId === examId),
       );
-      if (!marks.length) return null;
+      if (!allMarks.length) return null;
       const exam = examId ? DB.getExamById(examId) : null;
       const max = exam?.maxMark || 100;
       const pass = exam?.passMark || 35;
-      const obtained = marks.reduce((t, m) => t + Number(m.obtained || 0), 0);
-      const total = marks.length * max;
+      const obtained = allMarks.reduce((t, m) => t + Number(m.obtained || 0), 0);
+      const total = allMarks.length * max;
       const pct = total ? Math.round((obtained / total) * 100) : 0;
+      // Fail if ANY subject is below passMark (not just overall %)
+      const passed = allMarks.every((m) => Number(m.obtained || 0) >= pass);
       return {
         s,
         obtained,
         total,
         pct,
         grade: DB.getGrade(pct),
-        passed: pct >= Math.round((pass / max) * 100),
+        passed,
       };
     })
     .filter(Boolean)
@@ -472,7 +478,8 @@ export function ReportsPage({ tick, toast, school }) {
     const total = marks.length * maxMark;
     const pct = total > 0 ? Math.round((obtained / total) * 100) : 0;
     const grade = DB.getGrade(pct);
-    const pass = pct >= Math.round((passMark / maxMark) * 100);
+    // Fail if ANY subject is below passMark
+    const pass = marks.every((m) => Number(m.obtained || 0) >= passMark);
     const schoolName = school?.name || "School Manager";
 
     const subjectRows = marks

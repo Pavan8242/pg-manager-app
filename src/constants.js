@@ -10,6 +10,7 @@ export const PAGES = [
   "attendance",
   "exams",
   "reports",
+  "holidays",
   "settings",
 ];
 
@@ -23,8 +24,11 @@ export const PAGE_TITLES = {
   attendance: "Attendance",
   exams: "Exams & Marks",
   reports: "Reports",
+  holidays: "Holidays",
   settings: "Settings",
 };
+
+export const HOLIDAY_TYPES = ["National", "Regional", "State", "School", "Other"];
 
 export const FEE_TYPES = [
   "Monthly Fee",

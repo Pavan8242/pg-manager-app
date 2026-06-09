@@ -1471,3 +1471,207 @@ textarea.form-control {
 .w-full {
   width: 100%;
 }
+
+/* ============================================================
+   PERFORMANCE: GPU-accelerated layers for smooth animations
+   ============================================================ */
+.page-content {
+  /* Promote to own composite layer */
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* ── PAGE SLIDE-IN TRANSITION ── */
+@keyframes pageSlideIn {
+  from {
+    opacity: 0;
+    transform: translateX(22px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.page-slide {
+  animation: pageSlideIn 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+  will-change: transform, opacity;
+}
+
+/* Disable transitions for users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .page-slide,
+  .sheet,
+  .side-drawer,
+  .confirm-box {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ── SMOOTHER SCROLLING ── */
+.page-content {
+  scroll-behavior: smooth;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+}
+
+/* ── SMOOTH BUTTON INTERACTIONS ── */
+.qa-btn,
+.list-item,
+.stat-card,
+.chip,
+.tab-btn,
+.btn,
+.drawer-nav-item {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.qa-btn {
+  transition:
+    transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.15s ease,
+    opacity 0.15s ease;
+}
+.qa-btn:active {
+  transform: scale(0.93);
+  box-shadow: none;
+}
+
+/* ── DASHBOARD LONG-PRESS DRAG ── */
+
+/* Tile being held and dragged */
+.qa-btn-lifted {
+  transform: scale(1.08) rotate(2deg) !important;
+  box-shadow: 0 12px 32px rgba(21, 101, 192, 0.28) !important;
+  z-index: 20;
+  opacity: 0.85;
+  cursor: grabbing;
+  transition: box-shadow 0.15s ease, opacity 0.15s ease !important;
+  border: 2px solid var(--primary) !important;
+}
+
+/* Transient hint banner */
+.arrange-hint-banner {
+  overflow: hidden;
+  max-height: 0;
+  opacity: 0;
+  text-align: center;
+  font-size: 12px;
+  color: var(--primary);
+  font-weight: 600;
+  background: var(--primary-light);
+  border-radius: 8px;
+  margin-bottom: 0;
+  transition:
+    max-height 0.25s ease,
+    opacity 0.25s ease,
+    margin-bottom 0.25s ease;
+  pointer-events: none;
+}
+.arrange-hint-banner.visible {
+  max-height: 36px;
+  opacity: 1;
+  margin-bottom: 10px;
+  padding: 7px 0;
+}
+
+/* ── HOLIDAY MODULE ICON COLOR ── */
+.qa-icon-wrap.teal {
+  background: #e0f7f4;
+}
+.qa-icon-wrap.teal svg {
+  stroke: #00796b;
+}
+
+/* ── STAT CARD HOVER LIFT ── */
+.stat-card {
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.stat-card:active {
+  transform: scale(0.97);
+}
+
+/* ── LIST ITEM PRESS FEEDBACK ── */
+.list-item {
+  transition: background 0.14s ease, transform 0.14s ease;
+}
+.list-item:active {
+  background: var(--primary-light);
+  transform: scale(0.99);
+}
+
+/* ── DRAWER SMOOTH ENTRANCE ── */
+.drawer-backdrop.active {
+  animation: overlayFadeIn 0.22s ease forwards;
+}
+.side-drawer {
+  transition: transform 0.28s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  will-change: transform;
+}
+
+/* ── SHEET SMOOTH ENTRANCE ── */
+.sheet {
+  animation: sheetSlideUp 0.28s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+  will-change: transform;
+}
+
+/* ── TOPBAR SHADOW DEPTH ── */
+.topbar {
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.22);
+  will-change: transform;
+}
+
+/* ── SEARCH INPUT SMOOTH FOCUS ── */
+.search-input {
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+.search-input:focus {
+  box-shadow: 0 0 0 3px rgba(21, 101, 192, 0.1);
+}
+
+/* ── CHIP SMOOTH TRANSITIONS ── */
+.chip {
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    transform 0.12s ease;
+}
+.chip:active {
+  transform: scale(0.94);
+}
+
+/* ── BUTTON RIPPLE FEEL ── */
+.btn {
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.15s ease;
+}
+.btn:active {
+  transform: scale(0.96);
+  opacity: 0.9;
+}
+
+/* ── FORM CONTROL TRANSITIONS ── */
+.form-control {
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+/* ── HOLIDAY CALENDAR PILL ── */
+.holiday-date-pill {
+  flex-shrink: 0;
+  width: 46px;
+  background: var(--primary-light);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+}
