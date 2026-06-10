@@ -401,8 +401,13 @@ function FeeStructureForm({ refresh, toast }) {
   const [editFeeType, setEditFeeType] = useState("");
   const [editLabel, setEditLabel] = useState("");
   const [editAmount, setEditAmount] = useState("");
+  // Copy structure state
+  const [showCopy, setShowCopy] = useState(false);
+  const [copyTargetId, setCopyTargetId] = useState("");
 
   const list = classId ? DB.getFeeStructureByClass(classId) : [];
+  const allClasses = DB.getClasses();
+  const otherClasses = allClasses.filter((c) => c.id !== classId);
 
   function startEdit(item) {
     setEditingId(item.id);
@@ -444,12 +449,30 @@ function FeeStructureForm({ refresh, toast }) {
     toast("Fee item added");
   }
 
+  function copyStructure() {
+    if (!copyTargetId) return toast("Select a target class");
+    if (!list.length) return toast("Nothing to copy — this class has no fee structure");
+    // copy each item to target class
+    list.forEach((item) => {
+      DB.addFeeStructure({
+        classId: copyTargetId,
+        label: item.label,
+        feeType: item.feeType,
+        amount: item.amount,
+      });
+    });
+    toast(`Fee structure copied to ${allClasses.find((c) => c.id === copyTargetId)?.displayName}`);
+    setShowCopy(false);
+    setCopyTargetId("");
+    refresh();
+  }
+
   return (
     <>
       <Field label="Class">
         <Select
           value={classId}
-          onChange={(v) => { setClassId(v); setEditingId(null); }}
+          onChange={(v) => { setClassId(v); setEditingId(null); setShowCopy(false); }}
           options={optionList(DB.getClasses(), "-- Select Class --")}
         />
       </Field>
@@ -463,82 +486,121 @@ function FeeStructureForm({ refresh, toast }) {
           No fee structure yet for this class.
         </div>
       ) : (
-        list.map((item) =>
-          editingId === item.id ? (
-            /* ── Inline edit row ── */
-            <div key={item.id} className="card card-flat" style={{ marginBottom: 8 }}>
-              <div className="font-bold text-sm mb-8" style={{ color: "var(--primary)" }}>
-                Editing: {item.label}
-              </div>
-              <Field label="Fee Type">
-                <Select
-                  value={editFeeType}
-                  onChange={setEditFeeType}
-                  options={FEE_TYPES.map((v) => ({ value: v, label: v }))}
+        <>
+          {list.map((item) =>
+            editingId === item.id ? (
+              /* ── Inline edit row ── */
+              <div key={item.id} className="card card-flat" style={{ marginBottom: 8 }}>
+                <div className="font-bold text-sm mb-8" style={{ color: "var(--primary)" }}>
+                  Editing: {item.label}
+                </div>
+                <Field label="Fee Type">
+                  <Select
+                    value={editFeeType}
+                    onChange={setEditFeeType}
+                    options={FEE_TYPES.map((v) => ({ value: v, label: v }))}
+                  />
+                </Field>
+                <Input
+                  label="Custom Label (optional)"
+                  value={editLabel}
+                  onChange={setEditLabel}
+                  placeholder="Leave blank to use type"
                 />
-              </Field>
-              <Input
-                label="Custom Label (optional)"
-                value={editLabel}
-                onChange={setEditLabel}
-                placeholder="Leave blank to use type"
-              />
-              <Input
-                label={`Amount (${RUPEE})`}
-                type="number"
-                value={editAmount}
-                onChange={setEditAmount}
-              />
-              <div className="flex gap-8" style={{ marginTop: 8 }}>
-                <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={saveEdit}>
-                  Save
-                </button>
-                <button className="btn btn-ghost btn-sm" style={{ flex: 1 }} onClick={cancelEdit}>
-                  Cancel
-                </button>
+                <Input
+                  label={`Amount (${RUPEE})`}
+                  type="number"
+                  value={editAmount}
+                  onChange={setEditAmount}
+                />
+                <div className="flex gap-8" style={{ marginTop: 8 }}>
+                  <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={saveEdit}>
+                    Save
+                  </button>
+                  <button className="btn btn-ghost btn-sm" style={{ flex: 1 }} onClick={cancelEdit}>
+                    Cancel
+                  </button>
+                </div>
               </div>
-            </div>
-          ) : (
-            /* ── Normal display row ── */
-            <div
-              key={item.id}
-              className="card"
-              style={{ marginBottom: 8, padding: "10px 12px" }}
-            >
-              <div className="flex-between">
-                <div>
-                  <span className="font-bold text-sm">{item.label}</span>
-                  <span className="text-muted text-xs" style={{ marginLeft: 6 }}>
-                    {item.feeType}
+            ) : (
+              /* ── Normal display row ── */
+              <div
+                key={item.id}
+                className="card"
+                style={{ marginBottom: 8, padding: "10px 12px" }}
+              >
+                <div className="flex-between">
+                  <div>
+                    <span className="font-bold text-sm">{item.label}</span>
+                    <span className="text-muted text-xs" style={{ marginLeft: 6 }}>
+                      {item.feeType}
+                    </span>
+                  </div>
+                  <span className="font-bold" style={{ color: "var(--primary)" }}>
+                    {money(item.amount)}
                   </span>
                 </div>
-                <span className="font-bold" style={{ color: "var(--primary)" }}>
-                  {money(item.amount)}
-                </span>
+                <div className="flex gap-8" style={{ marginTop: 8 }}>
+                  <button
+                    className="btn btn-outline btn-xs"
+                    style={{ flex: 1 }}
+                    onClick={() => startEdit(item)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    className="btn btn-danger btn-xs"
+                    style={{ flex: 1 }}
+                    onClick={() => {
+                      DB.deleteFeeStructure(item.id);
+                      refresh();
+                      toast("Fee item deleted");
+                    }}
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-8" style={{ marginTop: 8 }}>
-                <button
-                  className="btn btn-outline btn-xs"
-                  style={{ flex: 1 }}
-                  onClick={() => startEdit(item)}
-                >
-                  Edit
-                </button>
-                <button
-                  className="btn btn-danger btn-xs"
-                  style={{ flex: 1 }}
-                  onClick={() => {
-                    DB.deleteFeeStructure(item.id);
-                    refresh();
-                    toast("Fee item deleted");
-                  }}
-                >
-                  Delete
-                </button>
+            )
+          )}
+
+          {/* Copy structure to another class */}
+          {otherClasses.length > 0 && (
+            showCopy ? (
+              <div className="card card-flat" style={{ marginBottom: 8 }}>
+                <div className="font-bold text-sm mb-8" style={{ color: "var(--primary)" }}>
+                  Copy Structure To
+                </div>
+                <Field label="Target Class">
+                  <Select
+                    value={copyTargetId}
+                    onChange={setCopyTargetId}
+                    options={optionList(otherClasses, "-- Select Class --")}
+                  />
+                </Field>
+                <div className="text-xs text-muted mb-8">
+                  This will append {list.length} fee item{list.length !== 1 ? "s" : ""} to the target class structure.
+                </div>
+                <div className="flex gap-8">
+                  <button className="btn btn-primary btn-sm" style={{ flex: 1 }} onClick={copyStructure}>
+                    Copy
+                  </button>
+                  <button className="btn btn-ghost btn-sm" style={{ flex: 1 }} onClick={() => { setShowCopy(false); setCopyTargetId(""); }}>
+                    Cancel
+                  </button>
+                </div>
               </div>
-            </div>
-          )
-        )
+            ) : (
+              <button
+                className="btn btn-outline btn-sm"
+                style={{ marginBottom: 12 }}
+                onClick={() => setShowCopy(true)}
+              >
+                Copy Structure to Another Class
+              </button>
+            )
+          )}
+        </>
       )}
 
       {/* Add new item */}

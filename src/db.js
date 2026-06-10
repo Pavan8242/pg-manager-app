@@ -482,6 +482,56 @@ export const DB = (() => {
   }
 
   // ============================================================
+  // ACADEMIC SESSIONS
+  // ============================================================
+  function getSessions() {
+    return JSON.parse(localStorage.getItem("sessions")) || [];
+  }
+  function saveSessions(list) {
+    localStorage.setItem("sessions", JSON.stringify(list));
+  }
+  function addSession(data) {
+    const list = getSessions();
+    const item = { id: uid(), ...data, isActive: false };
+    list.push(item);
+    saveSessions(list);
+    return item;
+  }
+  function updateSession(id, data) {
+    const list = getSessions();
+    const idx = list.findIndex((s) => s.id === id);
+    if (idx > -1) { list[idx] = { ...list[idx], ...data }; saveSessions(list); }
+  }
+  function deleteSession(id) {
+    saveSessions(getSessions().filter((s) => s.id !== id));
+    // also clean up session-scoped data
+    [
+      "classes","students","staff","feeStructure","fees","expenses",
+      "attendance","staffAttendance","exams","marks","holidays","dashboardOrder",
+    ].forEach((k) => localStorage.removeItem(id + "_" + k));
+  }
+  function setActiveSession(schoolId, sessionId) {
+    // store active session per school globally
+    const map = JSON.parse(localStorage.getItem("activeSession")) || {};
+    map[schoolId] = sessionId;
+    localStorage.setItem("activeSession", JSON.stringify(map));
+  }
+  function getActiveSessionId(schoolId) {
+    const map = JSON.parse(localStorage.getItem("activeSession")) || {};
+    return map[schoolId] || null;
+  }
+  function getSessionsBySchool(schoolId) {
+    return getSessions().filter((s) => s.schoolId === schoolId);
+  }
+  function copySessionData(fromSessionId, toSessionId) {
+    // Copy classes, students, staff, fee structure (not payments/attendance/marks)
+    ["classes","students","staff","feeStructure"].forEach((k) => {
+      const data = JSON.parse(localStorage.getItem(fromSessionId + "_" + k)) || [];
+      localStorage.setItem(toSessionId + "_" + k, JSON.stringify(data));
+    });
+  }
+
+  // ============================================================
   // DASHBOARD ORDER
   // ============================================================
   function getDashboardOrder() {
@@ -625,5 +675,13 @@ export const DB = (() => {
     deleteHoliday,
     getDashboardOrder,
     saveDashboardOrder,
+    getSessions,
+    addSession,
+    updateSession,
+    deleteSession,
+    setActiveSession,
+    getActiveSessionId,
+    getSessionsBySchool,
+    copySessionData,
   };
 })();

@@ -30,6 +30,7 @@ export function App() {
   const [toast, setToast] = useState("");
   const [tick, setTick] = useState(0);
   const [confirm, setConfirm] = useState(null);
+  const [activeSession, setActiveSessionState] = useState(null);
 
   const refresh = () => setTick((v) => v + 1);
   const notify = (msg) => {
@@ -44,6 +45,16 @@ export function App() {
     if (p === page) return;
     setPrevPage(page);
     setPage(p);
+  }
+
+  // Switch session — changes the DB key prefix
+  function switchSession(sessionId) {
+    if (!school) return;
+    DB.setSchool(sessionId);
+    DB.setActiveSession(school.id, sessionId);
+    setActiveSessionState(sessionId);
+    refresh();
+    notify("Session switched");
   }
 
   // Auto-login from last session
@@ -97,9 +108,17 @@ export function App() {
   }, [confirm, drawer, page, school, sheet]);
 
   function loginSuccess(s) {
-    DB.setSchool(s.id);
+    // Resolve active session (or use school id as default namespace)
+    const sessions = DB.getSessionsBySchool(s.id);
+    let activeId = DB.getActiveSessionId(s.id);
+    if (!activeId || !sessions.find((x) => x.id === activeId)) {
+      // No session selected — use school id as the data namespace (legacy)
+      activeId = s.id;
+    }
+    DB.setSchool(activeId);
     localStorage.setItem("lastSchoolId", s.id);
     setSchool(s);
+    setActiveSessionState(activeId);
     navigateTo("dashboard");
     refresh();
   }
@@ -114,6 +133,7 @@ export function App() {
     if (!force && !window.confirm("Logout?")) return;
     DB.setSchool(null);
     setSchool(null);
+    setActiveSessionState(null);
     setAuthView("start");
     setSheet(null);
   }
@@ -128,6 +148,8 @@ export function App() {
       />
     );
   }
+
+  const sessions = DB.getSessionsBySchool(school.id);
 
   const pageProps = {
     tick,
@@ -144,6 +166,9 @@ export function App() {
         page={page}
         goBack={() => navigateTo("dashboard")}
         openMenu={() => setDrawer(true)}
+        sessions={sessions}
+        activeSessionId={activeSession}
+        onSwitchSession={switchSession}
       />
       <main className="page-content">
         <div key={page} className="page-slide">
@@ -171,6 +196,11 @@ export function App() {
               updateSchool={updateSchool}
               toast={notify}
               logout={logout}
+              sessions={sessions}
+              activeSessionId={activeSession}
+              onSwitchSession={switchSession}
+              schoolId={school.id}
+              refresh={refresh}
             />
           )}
         </div>

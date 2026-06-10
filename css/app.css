@@ -1675,3 +1675,24 @@ textarea.form-control {
   align-items: center;
   padding: 6px 4px;
 }
+
+/* ── ATTENDANCE STATUS BUTTONS (AB / IN / OUT) ── */
+.att-btn.P  { background: var(--success); color: #fff; border: none; }
+.att-btn.A  { background: var(--danger);  color: #fff; border: none; }
+.att-btn.L  { background: var(--warning); color: #fff; border: none; }
+.att-btn.none { background: var(--bg); color: var(--text-2); border: 1.5px solid var(--border); }
+
+/* ── SESSION PICKER (topbar dropdown) ── */
+.session-picker-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0,0,0,0.16);
+  min-width: 200px;
+  z-index: 300;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  animation: confirmSlideIn 0.18s ease forwards;
+}
