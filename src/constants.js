@@ -3,7 +3,6 @@ export const RUPEE = "\u20B9";
 export const PAGES = [
   "dashboard",
   "classes",
-  "students",
   "staff",
   "fees",
   "expenses",
@@ -17,7 +16,6 @@ export const PAGES = [
 export const PAGE_TITLES = {
   dashboard: "Dashboard",
   classes: "Classes",
-  students: "Students",
   staff: "Staff",
   fees: "Fees",
   expenses: "Expenses",
@@ -57,3 +55,82 @@ export const EXPENSE_CATEGORIES = [
 ];
 
 export const PAYMENT_MODES = ["Cash", "UPI", "Bank Transfer", "Cheque", "Card"];
+
+/* ── SUGGESTION LISTS ── */
+export const CLASS_NAME_SUGGESTIONS = [
+  "Nursery", "LKG", "UKG",
+  "Class 1", "Class 2", "Class 3", "Class 4", "Class 5",
+  "Class 6", "Class 7", "Class 8", "Class 9", "Class 10",
+  "Class 11", "Class 12",
+  "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5",
+  "Grade 6", "Grade 7", "Grade 8", "Grade 9", "Grade 10",
+];
+
+export const SECTION_SUGGESTIONS = ["A", "B", "C", "D", "E"];
+
+export const SUBJECT_SUGGESTIONS = [
+  "Mathematics", "Science", "English", "Hindi", "Social Science",
+  "Physics", "Chemistry", "Biology", "History", "Geography",
+  "Civics", "Economics", "Computer Science", "Sanskrit", "Urdu",
+  "Telugu", "Tamil", "Kannada", "Malayalam", "Marathi",
+  "Physical Education", "Art", "Music", "Environmental Studies",
+  "General Knowledge", "Moral Science", "Value Education",
+];
+
+export const EXAM_NAME_SUGGESTIONS = [
+  "Unit Test 1", "Unit Test 2", "Unit Test 3", "Unit Test 4",
+  "Monthly Test", "Quarterly Exam", "Half Yearly Exam",
+  "Pre-Final Exam", "Annual Exam", "Term 1 Exam", "Term 2 Exam",
+  "Revision Test", "Practice Test",
+];
+
+export const FEE_LABEL_SUGGESTIONS = [
+  "Tuition Fee", "Monthly Fee", "Annual Fee", "Term Fee",
+  "Development Fee", "Admission Fee", "Re-admission Fee",
+  "Transport Fee", "Bus Fee", "Van Fee",
+  "Exam Fee", "Board Exam Fee",
+  "Library Fee", "Book Fee", "Stationery Fee",
+  "Uniform Fee", "Sports Fee",
+  "Computer Lab Fee", "Science Lab Fee",
+  "Activity Fee", "Miscellaneous",
+];
+
+export const DESIGNATION_SUGGESTIONS = [
+  "Teacher", "PGT", "TGT", "PRT", "Head Teacher",
+  "Principal", "Vice Principal", "Head Master", "Head Mistress",
+  "Librarian", "Lab Assistant", "Accountant", "Clerk",
+  "Peon", "Security Guard", "Driver", "Cook",
+  "Administrative Officer", "Counsellor",
+];
+
+export const QUALIFICATION_SUGGESTIONS = [
+  "B.Ed", "M.Ed", "B.A", "M.A", "B.Sc", "M.Sc",
+  "B.Com", "M.Com", "B.Tech", "M.Tech",
+  "Diploma", "D.El.Ed", "B.El.Ed",
+  "Ph.D", "CTET", "STET",
+];
+
+export const MEDIUM_SUGGESTIONS = [
+  "English", "Hindi", "Telugu", "Tamil", "Kannada",
+  "Malayalam", "Marathi", "Bengali", "Gujarati", "Punjabi",
+  "Urdu", "Sanskrit",
+];
+
+export const VENDOR_SUGGESTIONS = [
+  "Book Store", "Stationery Shop", "Uniform Supplier",
+  "Transport Agency", "Furniture Shop", "Electronic Store",
+  "Maintenance Contractor", "Cleaning Agency",
+  "Canteen Vendor", "Sports Supplier",
+];
+
+export const EXPENSE_TITLE_SUGGESTIONS = [
+  "Teacher Salary", "Staff Salary", "Driver Salary",
+  "Office Rent", "Building Rent",
+  "Electricity Bill", "Water Bill", "Internet Bill",
+  "Bus Maintenance", "Vehicle Fuel",
+  "Notebook Purchase", "Stationery Purchase",
+  "Furniture Repair", "Building Maintenance",
+  "Exam Paper Printing", "Annual Day Expenses",
+  "Sports Day Expenses", "Library Books",
+  "Uniform Purchase", "Student Donation",
+];

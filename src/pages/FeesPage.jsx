@@ -1,12 +1,13 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { DB } from "../db.js";
-import { money } from "../utils.js";
+import { money, printPage } from "../utils.js";
 import {
   Section,
   Empty,
   StatCard,
   PrereqBanner,
 } from "../components/UI.jsx";
+import { useSwipeTabs } from "../hooks/useSwipeTabs.js";
 
 /* ── STUDENT FEE ROW ── */
 function StudentFeeRow({ student, classId, onSelect }) {
@@ -70,7 +71,7 @@ function StudentFeeRow({ student, classId, onSelect }) {
 }
 
 /* ── FEE BREAKUP SHEET (inline modal inside page) ── */
-function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, refresh, toast }) {
+function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, refresh, toast, school }) {
   const fees = DB.getFeesByStudent(student.id);
   const structure = DB.getFeeStructureByClass(classId);
 
@@ -84,6 +85,47 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
       DB.deleteFee(id);
       toast("Deleted");
       refresh();
+    });
+  }
+
+  function printReceipt(fee) {
+    const cls = DB.getClassById(student.classId);
+    printPage({
+      schoolName: school?.name,
+      schoolLogo: school?.logo,
+      title: "Fee Receipt",
+      subtitle: cls?.displayName,
+      bodyHtml: `
+        <div style="border:2px solid #1565c0;border-radius:12px;padding:18px;max-width:480px;margin:0 auto;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:12px;color:#555;">
+            <span><b>Receipt #:</b> ${fee.receiptNo || "—"}</span>
+            <span><b>Date:</b> ${DB.fmtDate(fee.date)}</span>
+          </div>
+          <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
+            <tr><td style="padding:6px 0;color:#555;width:120px;">Student</td><td style="padding:6px 0;font-weight:700;">${student.name}</td></tr>
+            <tr><td style="padding:6px 0;color:#555;">Class</td><td style="padding:6px 0;font-weight:700;">${cls?.displayName || "—"}</td></tr>
+            <tr><td style="padding:6px 0;color:#555;">Roll No.</td><td style="padding:6px 0;font-weight:700;">${student.rollNo || "—"}</td></tr>
+            <tr><td style="padding:6px 0;color:#555;">Parent</td><td style="padding:6px 0;font-weight:700;">${student.fatherName || student.motherName || student.guardianName || "—"}</td></tr>
+          </table>
+          <div style="background:#f0f4ff;border-radius:8px;padding:12px;margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
+              <span style="font-weight:600;">${fee.label || fee.feeType}</span>
+              <span style="font-size:11px;color:#555;">${fee.paymentMode || ""}</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:13px;color:#555;">
+              <span>Amount Paid</span>
+              <span style="font-size:20px;font-weight:800;color:#1565c0;">${money(fee.paidAmount)}</span>
+            </div>
+            ${Number(fee.paidAmount) < Number(fee.totalAmount)
+              ? `<div style="font-size:11px;color:#e65100;margin-top:4px;">Balance due: ${money(Number(fee.totalAmount) - Number(fee.paidAmount))}</div>`
+              : `<div style="font-size:11px;color:#2e7d32;margin-top:4px;">✓ Fully paid</div>`
+            }
+          </div>
+          <div style="border-top:1px dashed #ccc;padding-top:12px;display:flex;justify-content:space-between;font-size:11px;color:#888;">
+            <span>Authorised Signature: _________________</span>
+            <span>Seal</span>
+          </div>
+        </div>`,
     });
   }
 
@@ -199,12 +241,20 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
                 <span className="text-xs text-muted">
                   of {money(fee.totalAmount)}
                 </span>
-                <button
-                  className="btn btn-danger btn-xs"
-                  onClick={() => deleteRecord(fee.id)}
-                >
-                  Delete
-                </button>
+                <div className="flex gap-8">
+                  <button
+                    className="btn btn-outline btn-xs"
+                    onClick={() => printReceipt(fee)}
+                  >
+                    Receipt
+                  </button>
+                  <button
+                    className="btn btn-danger btn-xs"
+                    onClick={() => deleteRecord(fee.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
             </div>
           ))
@@ -219,17 +269,20 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
 }
 
 /* ── FEES PAGE ── */
-export function FeesPage({ tick, refresh, toast, openSheet, askConfirm }) {
+export function FeesPage({ tick, refresh, toast, openSheet, askConfirm, school }) {
   const classes = useMemo(() => DB.getClasses(), [tick]);
   const [selectedClassId, setSelectedClassId] = useState(() => {
-    // Default to first class
     const cls = DB.getClasses();
     return cls.length > 0 ? cls[0].id : "";
   });
   const [selectedStudent, setSelectedStudent] = useState(null);
 
-  // Keep selectedClassId in sync when classes load
   const classId = selectedClassId || (classes.length > 0 ? classes[0].id : "");
+  const classIds = classes.map((c) => c.id);
+  const classIdx = classIds.indexOf(classId);
+
+  // Swipe between classes
+  const { handlers: swipeHandlers } = useSwipeTabs(classIds, classId, setSelectedClassId);
 
   const students = useMemo(
     () => (classId ? DB.getStudentsByClass(classId) : []),
@@ -324,9 +377,18 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm }) {
         </div>
       )}
 
+      {/* Swipe between classes */}
+      {classes.length > 1 && classId && (
+        <div className="swipe-hint" style={{ justifyContent: "space-between", marginBottom: 4 }}>
+          {classIdx > 0 && <span>‹ {classes[classIdx - 1].displayName}</span>}
+          <span style={{ flex: 1 }} />
+          {classIdx < classes.length - 1 && <span>{classes[classIdx + 1].displayName} ›</span>}
+        </div>
+      )}
+
       {/* Student list for selected class */}
       {hasClasses && hasStudents && classId && (
-        <>
+        <div {...swipeHandlers}>
           {students.length === 0 ? (
             <Empty
               title="No students in this class"
@@ -343,7 +405,7 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm }) {
               />
             ))
           )}
-        </>
+        </div>
       )}
 
       {!hasClasses && !hasStudents && (
@@ -360,6 +422,7 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm }) {
           key={selectedStudent.id + tick}
           student={selectedStudent}
           classId={classId}
+          school={school}
           onClose={() => setSelectedStudent(null)}
           onCollect={() => {
             setSelectedStudent(null);

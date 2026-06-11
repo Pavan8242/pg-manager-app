@@ -80,31 +80,45 @@ export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
 
   return (
     <>
-      <Section title="Expenses">
-        <div className="flex gap-8">
-          <button
-            className="btn btn-outline btn-sm"
-            onClick={() => openSheet({ type: "expense", entryType: "income" })}
-          >
-            + Income
-          </button>
-          <button
-            className="btn btn-primary btn-sm"
-            onClick={() => openSheet({ type: "expense", entryType: "expense" })}
-          >
-            + Expense
-          </button>
-        </div>
-      </Section>
+      <Section title="Expenses / Income" />
+
+      {/* Stat cards */}
       <div className="stat-grid">
-        <StatCard label="Income" value={money(income)} cls="green" />
-        <StatCard label="Expense" value={money(expense)} cls="red" />
+        <StatCard label="Income"  value={money(income)}           cls="green" />
+        <StatCard label="Expense" value={money(expense)}          cls="red" />
         <StatCard
           label="Balance"
           value={money(income - expense)}
           cls={income - expense < 0 ? "red" : ""}
         />
       </div>
+
+      {/* ── Centered Income / Expense / Budget toggle buttons ── */}
+      <div className="exp-toggle-row">
+        <button
+          className="exp-toggle-btn income"
+          onClick={() => openSheet({ type: "expense", entryType: "income" })}
+        >
+          <span className="exp-toggle-icon">＋</span>
+          Income
+        </button>
+        <button
+          className="exp-toggle-btn expense"
+          onClick={() => openSheet({ type: "expense", entryType: "expense" })}
+        >
+          <span className="exp-toggle-icon">－</span>
+          Expense
+        </button>
+        <button
+          className="exp-toggle-btn budget"
+          onClick={() => openSheet({ type: "expense", entryType: "budget" })}
+        >
+          <span className="exp-toggle-icon">🎯</span>
+          Budget
+        </button>
+      </div>
+
+      {/* Filters */}
       <div className="card">
         <Input label="Month" type="month" value={month} onChange={setMonth} />
         <Field label="Category">
@@ -118,19 +132,16 @@ export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
           />
         </Field>
       </div>
-      <Section title="Budgets">
-        <button
-          className="btn btn-outline btn-sm"
-          onClick={() => openSheet({ type: "expense", entryType: "budget" })}
-        >
-          Set Budget
-        </button>
-      </Section>
+
+      {/* Budgets section */}
+      <Section title="Budgets" />
       <BudgetList entries={entries} />
+
+      {/* Entry list */}
       {!entries.length ? (
         <Empty
           title="No entries this month"
-          sub="Add expenses and income"
+          sub="Use the buttons above to add income or expenses"
           icon="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"
         />
       ) : (

@@ -131,6 +131,61 @@ export function Input({
   );
 }
 
+/* ── SUGGEST INPUT ── autocomplete with suggestion chips ── */
+export function SuggestInput({ label, value, onChange, suggestions = [], placeholder = "" }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  // Filter suggestions by current input — case-insensitive, exclude exact match
+  const filtered = useMemo(() => {
+    if (!value.trim()) return suggestions.slice(0, 8);
+    const q = value.toLowerCase();
+    return suggestions
+      .filter((s) => s.toLowerCase().includes(q) && s.toLowerCase() !== q)
+      .slice(0, 8);
+  }, [value, suggestions]);
+
+  // Close on outside click
+  useEffect(() => {
+    const close = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
+
+  return (
+    <Field label={label}>
+      <div className="suggest-wrap" ref={ref}>
+        <input
+          className="form-control"
+          type="text"
+          value={value ?? ""}
+          placeholder={placeholder}
+          onChange={(e) => { onChange(e.target.value); setOpen(true); }}
+          onFocus={() => setOpen(true)}
+        />
+        {open && filtered.length > 0 && (
+          <div className="suggest-dropdown">
+            {filtered.map((s) => (
+              <button
+                key={s}
+                type="button"
+                className="suggest-option"
+                onPointerDown={(e) => {
+                  e.preventDefault(); // keep focus on input so blur doesn't close first
+                  onChange(s);
+                  setOpen(false);
+                }}
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </Field>
+  );
+}
+
 export function Field({ label, children }) {
   return (
     <div className="form-group">

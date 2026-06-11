@@ -6,10 +6,21 @@ import {
   FEE_TYPES,
   EXPENSE_CATEGORIES,
   PAYMENT_MODES,
+  CLASS_NAME_SUGGESTIONS,
+  SECTION_SUGGESTIONS,
+  SUBJECT_SUGGESTIONS,
+  EXAM_NAME_SUGGESTIONS,
+  FEE_LABEL_SUGGESTIONS,
+  DESIGNATION_SUGGESTIONS,
+  QUALIFICATION_SUGGESTIONS,
+  MEDIUM_SUGGESTIONS,
+  VENDOR_SUGGESTIONS,
+  EXPENSE_TITLE_SUGGESTIONS,
 } from "../constants.js";
 import { CloseIcon } from "./Icons.jsx";
 import {
   Input,
+  SuggestInput,
   Field,
   Select,
   ImageUpload,
@@ -56,16 +67,18 @@ function ClassForm({ sheet, close, refresh, toast }) {
 
   return (
     <>
-      <Input
+      <SuggestInput
         label="Class Name *"
         value={name}
         onChange={setName}
+        suggestions={CLASS_NAME_SUGGESTIONS}
         placeholder="e.g. Class 8"
       />
-      <Input
+      <SuggestInput
         label="Section (optional)"
         value={section}
         onChange={setSection}
+        suggestions={SECTION_SUGGESTIONS}
         placeholder="e.g. A"
       />
       <button className="btn btn-primary" onClick={save}>
@@ -78,9 +91,11 @@ function ClassForm({ sheet, close, refresh, toast }) {
 /* ── STUDENT FORM ── */
 function StudentForm({ sheet, close, refresh, toast }) {
   const s = sheet.item || {};
+  // Support prefill.classId when opened from inside a class detail view
+  const prefillClassId = sheet.prefill?.classId || "";
   const [form, setForm] = useState({
     name: s.name || "",
-    classId: s.classId || "",
+    classId: s.classId || prefillClassId,
     rollNo: s.rollNo || "",
     pen: s.pen || "",
     gender: s.gender || "",
@@ -267,10 +282,12 @@ function StudentForm({ sheet, close, refresh, toast }) {
         bSet={(v) => set("scholarship", v)}
         bOptions={["No", "Yes"]}
       />
-      <Input
+      <SuggestInput
         label="Medium of Instruction"
         value={form.medium}
         onChange={(v) => set("medium", v)}
+        suggestions={MEDIUM_SUGGESTIONS}
+        placeholder="e.g. English"
       />
       <Field label="Address">
         <textarea
@@ -333,10 +350,12 @@ function StaffForm({ sheet, close, refresh, toast }) {
           }))}
         />
       </Field>
-      <Input
+      <SuggestInput
         label="Designation *"
         value={form.designation}
         onChange={(v) => set("designation", v)}
+        suggestions={DESIGNATION_SUGGESTIONS}
+        placeholder="e.g. Teacher"
       />
       <Input
         label={`Monthly Salary (${RUPEE})`}
@@ -355,10 +374,12 @@ function StaffForm({ sheet, close, refresh, toast }) {
         value={form.email}
         onChange={(v) => set("email", v)}
       />
-      <Input
+      <SuggestInput
         label="Qualification"
         value={form.qualification}
         onChange={(v) => set("qualification", v)}
+        suggestions={QUALIFICATION_SUGGESTIONS}
+        placeholder="e.g. B.Ed"
       />
       <Input
         label="Joining Date"
@@ -501,10 +522,11 @@ function FeeStructureForm({ refresh, toast }) {
                     options={FEE_TYPES.map((v) => ({ value: v, label: v }))}
                   />
                 </Field>
-                <Input
+                <SuggestInput
                   label="Custom Label (optional)"
                   value={editLabel}
                   onChange={setEditLabel}
+                  suggestions={FEE_LABEL_SUGGESTIONS}
                   placeholder="Leave blank to use type"
                 />
                 <Input
@@ -613,10 +635,11 @@ function FeeStructureForm({ refresh, toast }) {
             options={FEE_TYPES.map((v) => ({ value: v, label: v }))}
           />
         </Field>
-        <Input
+        <SuggestInput
           label="Custom Label (optional)"
           value={label}
           onChange={setLabel}
+          suggestions={FEE_LABEL_SUGGESTIONS}
           placeholder="Leave blank to use type"
         />
         <Input
@@ -864,10 +887,12 @@ function ExpenseForm({ sheet, close, refresh, toast }) {
           }))}
         />
       </Field>
-      <Input
+      <SuggestInput
         label="Title *"
         value={form.title}
         onChange={(v) => set("title", v)}
+        suggestions={EXPENSE_TITLE_SUGGESTIONS}
+        placeholder="e.g. Teacher Salary"
       />
       <Field label="Category">
         <Select
@@ -897,10 +922,12 @@ function ExpenseForm({ sheet, close, refresh, toast }) {
               options={PAYMENT_MODES.map((v) => ({ value: v, label: v }))}
             />
           </Field>
-          <Input
+          <SuggestInput
             label="Vendor / Party"
             value={form.vendor}
             onChange={(v) => set("vendor", v)}
+            suggestions={VENDOR_SUGGESTIONS}
+            placeholder="e.g. Book Store"
           />
           <Input
             label="Receipt No."
@@ -924,6 +951,72 @@ function ExpenseForm({ sheet, close, refresh, toast }) {
 }
 
 /* ── EXAM CREATE FORM ── */
+
+/* inline subject input with suggestions */
+function SubjectInput({ value, onChange, onAdd, suggestions }) {
+  const [open, setOpen] = React.useState(false);
+  const ref = React.useRef(null);
+
+  const filtered = React.useMemo(() => {
+    if (!value.trim()) return suggestions.slice(0, 8);
+    const q = value.toLowerCase();
+    return suggestions
+      .filter((s) => s.toLowerCase().includes(q) && s.toLowerCase() !== q)
+      .slice(0, 8);
+  }, [value, suggestions]);
+
+  React.useEffect(() => {
+    const close = (e) => { if (!ref.current?.contains(e.target)) setOpen(false); };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, []);
+
+  return (
+    <div className="suggest-wrap" ref={ref} style={{ flex: 1 }}>
+      <div className="flex gap-8">
+        <input
+          className="form-control"
+          value={value}
+          placeholder="e.g. Mathematics"
+          onChange={(e) => { onChange(e.target.value); setOpen(true); }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") { onAdd(); setOpen(false); }
+          }}
+          style={{ flex: 1 }}
+        />
+        <button
+          className="btn btn-outline btn-sm"
+          style={{ flexShrink: 0 }}
+          onClick={() => { onAdd(); setOpen(false); }}
+        >
+          Add
+        </button>
+      </div>
+      {open && filtered.length > 0 && (
+        <div className="suggest-dropdown">
+          {filtered.map((s) => (
+            <button
+              key={s}
+              type="button"
+              className="suggest-option"
+              onPointerDown={(e) => {
+                e.preventDefault();
+                onChange(s);
+                setOpen(false);
+                // small delay so onChange settles, then add
+                setTimeout(onAdd, 0);
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ExamCreateForm({ close, refresh, toast }) {
   const [form, setForm] = useState({
     classId: "",
@@ -969,10 +1062,12 @@ function ExamCreateForm({ close, refresh, toast }) {
           options={optionList(DB.getClasses(), "-- Select Class --")}
         />
       </Field>
-      <Input
+      <SuggestInput
         label="Exam Name *"
         value={form.name}
         onChange={(v) => setForm({ ...form, name: v })}
+        suggestions={EXAM_NAME_SUGGESTIONS}
+        placeholder="e.g. Unit Test 1"
       />
       <Field label="Exam Type">
         <Select
@@ -997,18 +1092,12 @@ function ExamCreateForm({ close, refresh, toast }) {
         onChange={(v) => setForm({ ...form, passMark: v })}
       />
       <Field label="Subjects">
-        <div className="flex gap-8">
-          <input
-            className="form-control"
-            value={subject}
-            placeholder="Subject name"
-            onChange={(e) => setSubject(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && addSubject()}
-          />
-          <button className="btn btn-outline btn-sm" onClick={addSubject}>
-            Add
-          </button>
-        </div>
+        <SubjectInput
+          value={subject}
+          onChange={setSubject}
+          onAdd={addSubject}
+          suggestions={SUBJECT_SUGGESTIONS}
+        />
         <div style={{ marginTop: 8 }}>
           {subjects.map((s) => (
             <div key={s} className="fee-tag">
@@ -1229,6 +1318,129 @@ function MarksForm({ sheet, close, refresh, toast }) {
   );
 }
 
+/* ── VIEW MARKS FORM — class-wise results table ── */
+function ViewMarksForm({ sheet }) {
+  const exam = sheet.item;
+  const students = DB.getStudentsByClass(exam.classId);
+
+  // Build marks matrix: student → subject → obtained
+  const matrix = students.map((s) => {
+    const subMarks = {};
+    exam.subjects.forEach((sub) => {
+      const m = DB.getMarksByStudentExam(s.id, exam.id).find((x) => x.subject === sub);
+      subMarks[sub] = m ? m.obtained : null;
+    });
+    const entered = Object.values(subMarks).filter((v) => v !== null);
+    const total   = entered.reduce((a, b) => a + b, 0);
+    const max     = entered.length * exam.maxMark;
+    const pass    = entered.length === exam.subjects.length &&
+                    exam.subjects.every((sub) => subMarks[sub] >= exam.passMark);
+    const pct     = max > 0 ? Math.round((total / max) * 100) : null;
+    return { student: s, subMarks, total, max, pass, pct, entered: entered.length };
+  });
+
+  if (!students.length) {
+    return <Empty title="No students in this class" />;
+  }
+
+  const allEntered = matrix.every((r) => r.entered === exam.subjects.length);
+
+  return (
+    <>
+      {/* Summary chips */}
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+        <span className="badge badge-blue">{exam.name}</span>
+        <span className="badge badge-gray">{DB.getClassById(exam.classId)?.displayName}</span>
+        <span className="badge badge-gray">Max {exam.maxMark} · Pass {exam.passMark}</span>
+        {allEntered && (
+          <>
+            <span className="badge badge-green">
+              ✓ {matrix.filter((r) => r.pass).length} Pass
+            </span>
+            <span className="badge badge-red">
+              ✗ {matrix.filter((r) => !r.pass).length} Fail
+            </span>
+          </>
+        )}
+      </div>
+
+      <div className="marks-table-wrap">
+        <table className="marks-table">
+          <thead>
+            <tr>
+              <th>Student</th>
+              {exam.subjects.map((sub) => (
+                <th key={sub}>{sub}</th>
+              ))}
+              <th>Total</th>
+              <th>%</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {matrix.map(({ student, subMarks, total, max, pass, pct, entered }) => (
+              <tr key={student.id}>
+                <td>
+                  <div style={{ fontWeight: 600 }}>{student.name}</div>
+                  {student.rollNo && (
+                    <div style={{ fontSize: 11, color: "var(--text-2)" }}>Roll {student.rollNo}</div>
+                  )}
+                </td>
+                {exam.subjects.map((sub) => {
+                  const v = subMarks[sub];
+                  const passed = v !== null && v >= exam.passMark;
+                  return (
+                    <td
+                      key={sub}
+                      className={v === null ? "" : passed ? "pass" : "fail"}
+                    >
+                      {v !== null ? v : "—"}
+                    </td>
+                  );
+                })}
+                <td style={{ fontWeight: 700 }}>
+                  {entered > 0 ? `${total}/${max}` : "—"}
+                </td>
+                <td style={{ fontWeight: 700, color: pct !== null ? (pct >= 50 ? "var(--success)" : "var(--danger)") : "var(--text-3)" }}>
+                  {pct !== null ? `${pct}%` : "—"}
+                </td>
+                <td>
+                  {entered === exam.subjects.length ? (
+                    <span className={`badge ${pass ? "badge-green" : "badge-red"}`}>
+                      {pass ? "Pass" : "Fail"}
+                    </span>
+                  ) : entered > 0 ? (
+                    <span className="badge badge-gray">Partial</span>
+                  ) : (
+                    <span style={{ color: "var(--text-3)", fontSize: 12 }}>—</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Class average row */}
+      {allEntered && matrix.length > 0 && (() => {
+        const avgPct = Math.round(
+          matrix.reduce((s, r) => s + (r.pct || 0), 0) / matrix.length,
+        );
+        return (
+          <div className="card" style={{ padding: "10px 14px", marginBottom: 8 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span style={{ fontWeight: 600, fontSize: 13 }}>Class Average</span>
+              <span style={{ fontWeight: 800, fontSize: 16, color: avgPct >= 50 ? "var(--success)" : "var(--danger)" }}>
+                {avgPct}%
+              </span>
+            </div>
+          </div>
+        );
+      })()}
+    </>
+  );
+}
+
 /* ── STUDENT PROFILE ── */
 function StudentProfile({ student }) {
   const cls = DB.getClassById(student.classId);
@@ -1386,6 +1598,7 @@ export function SheetHost({
     examCreate: "Create Exam",
     examCopy: "Copy Exam",
     marks: "Enter Marks",
+    viewMarks: "View Marks",
   };
   const title = autoTitles[sheet.type] || staticTitles[sheet.type] || "";
   const props = { sheet, close, refresh, toast, openSheet, askConfirm };
@@ -1413,6 +1626,7 @@ export function SheetHost({
         {sheet.type === "examCreate" && <ExamCreateForm {...props} />}
         {sheet.type === "examCopy" && <ExamCopyForm {...props} />}
         {sheet.type === "marks" && <MarksForm {...props} />}
+        {sheet.type === "viewMarks" && <ViewMarksForm sheet={sheet} />}
       </div>
     </div>
   );

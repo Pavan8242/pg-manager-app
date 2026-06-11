@@ -455,6 +455,90 @@ textarea.form-control {
   background: var(--primary-light);
 }
 
+/* ── SUGGEST INPUT ── */
+.suggest-wrap {
+  position: relative;
+}
+.suggest-dropdown {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 3px);
+  background: var(--white);
+  border: 1.5px solid var(--primary);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow);
+  z-index: 400;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.suggest-option {
+  width: 100%;
+  display: block;
+  padding: 9px 13px;
+  font-size: 14px;
+  color: var(--text);
+  text-align: left;
+  background: var(--white);
+  border: none;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+.suggest-option:hover,
+.suggest-option:active {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+
+/* ── VIEW MARKS TABLE ── */
+.marks-table-wrap {
+  overflow-x: auto;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  margin-bottom: 14px;
+}
+.marks-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  min-width: 320px;
+}
+.marks-table th {
+  background: var(--primary);
+  color: #fff;
+  padding: 8px 10px;
+  text-align: center;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.marks-table th:first-child {
+  text-align: left;
+  min-width: 100px;
+}
+.marks-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+}
+.marks-table td:first-child {
+  text-align: left;
+  font-weight: 600;
+}
+.marks-table tr:last-child td {
+  border-bottom: none;
+}
+.marks-table tr:nth-child(even) td {
+  background: #f7faff;
+}
+.marks-table .pass {
+  color: var(--success);
+  font-weight: 700;
+}
+.marks-table .fail {
+  color: var(--danger);
+  font-weight: 700;
+}
+
 /* ── BUTTONS ── */
 .btn {
   display: inline-flex;
@@ -657,6 +741,243 @@ textarea.form-control {
   gap: 5px;
   flex-shrink: 0;
 }
+
+/* ── CLASS CARDS (Classes+Students merged view) ── */
+.class-card {
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: 14px 12px;
+  margin-bottom: 10px;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  transition: background 0.14s ease, transform 0.14s ease, box-shadow 0.14s ease;
+}
+.class-card:active {
+  background: var(--primary-light);
+  transform: scale(0.99);
+  box-shadow: none;
+}
+.class-card-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+.class-card-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  flex-shrink: 0;
+  background: var(--primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 700;
+}
+.class-card-info {
+  flex: 1;
+  min-width: 0;
+}
+.class-card-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.class-card-sub {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 2px;
+}
+.class-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.class-card-arrow {
+  font-size: 22px;
+  color: var(--text-3);
+  font-weight: 300;
+  line-height: 1;
+  padding-left: 2px;
+}
+
+/* ── CLASS DETAIL HEADER ── */
+.class-detail-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.back-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--primary-light);
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.14s ease;
+}
+.back-btn:active {
+  background: var(--primary);
+  color: #fff;
+}
+.class-detail-title {
+  flex: 1;
+  min-width: 0;
+}
+.class-detail-name {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.class-detail-sub {
+  font-size: 12px;
+  color: var(--text-2);
+  margin-top: 1px;
+}
+.class-detail-actions {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding-left: 48px;
+}
+
+/* ── SWIPEABLE CLASS TABS ── */
+.class-tabs-wrap {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+  margin-bottom: 8px;
+}
+.class-tabs-wrap::-webkit-scrollbar { display: none; }
+.class-tab-pill {
+  flex-shrink: 0;
+  padding: 5px 14px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: var(--bg);
+  border: 1.5px solid var(--border);
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.class-tab-pill.active {
+  background: var(--primary);
+  color: #fff;
+  border-color: var(--primary);
+  box-shadow: 0 2px 8px rgba(21,101,192,0.25);
+}
+
+/* ── SWIPE HINT ── */
+.swipe-hint {
+  display: flex;
+  align-items: center;
+  font-size: 11px;
+  color: var(--text-3);
+  padding: 0 2px;
+  margin-bottom: 8px;
+  min-height: 16px;
+}
+
+/* ── EXPENSE TOGGLE BUTTONS ── */
+.exp-toggle-row {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+.exp-toggle-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 18px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 700;
+  min-width: 80px;
+  flex: 1;
+  max-width: 110px;
+  box-shadow: var(--shadow-sm);
+  border: none;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.exp-toggle-btn:active {
+  transform: scale(0.96);
+  box-shadow: none;
+}
+.exp-toggle-btn.income {
+  background: var(--success-light);
+  color: var(--success);
+}
+.exp-toggle-btn.expense {
+  background: var(--danger-light);
+  color: var(--danger);
+}
+.exp-toggle-btn.budget {
+  background: var(--primary-light);
+  color: var(--primary);
+}
+.exp-toggle-icon {
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* ── PERSONAL ATTENDANCE STATS ── */
+.att-personal-stats {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.att-ps-cell {
+  flex: 1;
+  min-width: 56px;
+  background: var(--surface);
+  border-radius: var(--radius-sm);
+  padding: 8px 6px;
+  text-align: center;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--border);
+}
+.att-ps-val {
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.att-ps-lbl {
+  font-size: 10px;
+  color: var(--text-2);
+  font-weight: 600;
+  margin-top: 2px;
+}
+.att-ps-cell.green .att-ps-val { color: var(--success); }
+.att-ps-cell.red    .att-ps-val { color: var(--danger); }
+.att-ps-cell.orange .att-ps-val { color: var(--warning); }
+.att-ps-cell.blue   .att-ps-val { color: var(--primary); }
+.att-ps-cell.purple .att-ps-val { color: #7b1fa2; }
 
 /* ── SECTION HEADER ── */
 .section-header {
@@ -1332,25 +1653,99 @@ textarea.form-control {
 
 /* ── PRINT ── */
 @media print {
-  body * {
-    visibility: hidden;
-  }
-  #printArea,
-  #printArea * {
-    visibility: visible;
-  }
+  body * { visibility: hidden; }
+  #printArea, #printArea * { visibility: visible; }
   #printArea {
     position: fixed;
-    top: 0;
-    left: 0;
+    top: 0; left: 0;
     width: 100%;
-    padding: 20px;
+    padding: 0;
     background: #fff;
+    z-index: 9999;
   }
 }
-#printArea {
-  display: none;
+#printArea { display: none; }
+
+/* ── PRINT PAGE LAYOUT ── */
+.print-page {
+  font-family: Arial, sans-serif;
+  color: #111;
+  padding: 20px;
+  max-width: 800px;
+  margin: 0 auto;
 }
+.print-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  border-bottom: 2px solid #1565c0;
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  gap: 12px;
+}
+.print-school {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.print-school-name {
+  font-size: 18px;
+  font-weight: 800;
+  color: #1565c0;
+}
+.print-school-sub {
+  font-size: 12px;
+  color: #555;
+  margin-top: 2px;
+}
+.print-title-block {
+  text-align: right;
+}
+.print-doc-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #333;
+}
+.print-date {
+  font-size: 11px;
+  color: #888;
+  margin-top: 3px;
+}
+.print-body {
+  margin-bottom: 20px;
+}
+.print-footer {
+  border-top: 1px solid #ddd;
+  padding-top: 8px;
+  font-size: 10px;
+  color: #aaa;
+  text-align: center;
+}
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+.print-table th {
+  background: #1565c0;
+  color: #fff;
+  padding: 7px 10px;
+  text-align: left;
+  font-weight: 600;
+}
+.print-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+.print-table tr:nth-child(even) td {
+  background: #f7faff;
+}
+.print-table tr:last-child td {
+  border-bottom: none;
+}
+
+/* legacy report-card-print kept for compatibility */
 .report-card-print {
   font-family: Arial, sans-serif;
   color: #111;

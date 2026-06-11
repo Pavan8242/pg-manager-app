@@ -84,7 +84,14 @@ export function Topbar({ school, page, goBack, openMenu, sessions = [], activeSe
                       width: 8, height: 8, borderRadius: "50%", flexShrink: 0,
                       background: isActive ? "var(--primary)" : "var(--border)"
                     }} />
-                    <span style={{ flex: 1 }}>{s.name}</span>
+                    <span style={{ flex: 1 }}>
+                      {s.name}
+                      {s.isDefault && (
+                        <span style={{ marginLeft: 5, fontSize: 10, background: "#e8f5e9", color: "#2e7d32", borderRadius: 4, padding: "1px 5px", fontWeight: 700 }}>
+                          DEFAULT
+                        </span>
+                      )}
+                    </span>
                     {isActive && <span style={{ fontSize: 11, color: "var(--primary)", fontWeight: 600 }}>Active</span>}
                   </button>
                 );

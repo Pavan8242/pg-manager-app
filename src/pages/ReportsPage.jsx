@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { DB } from "../db.js";
-import { money, optionList } from "../utils.js";
+import { money, optionList, printPage } from "../utils.js";
 import {
   Section,
   Input,
@@ -10,48 +10,69 @@ import {
   Empty,
   RptTable,
 } from "../components/UI.jsx";
-import { PrintIcon } from "../components/Icons.jsx";
+import { useSwipeTabs } from "../hooks/useSwipeTabs.js";
 
-function StudentsReport({ classes, classId, setClassId, exportRows }) {
-  const rows = DB.getStudents().filter(
-    (s) => !classId || s.classId === classId,
+const REPORT_TABS = ["students", "staff", "fees", "expenses", "pending", "attendance", "results"];
+
+/* ── shared PDF button ── */
+function PdfBtn({ onClick }) {
+  return (
+    <button className="btn btn-outline btn-sm mb-8" onClick={onClick}
+      style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z" />
+        <path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3" />
+      </svg>
+      Download PDF
+    </button>
   );
+}
+
+/* ── generic table HTML builder ── */
+function tableHtml(headers, rows) {
+  if (!rows.length) return "<p style='color:#888;'>No records found.</p>";
+  const ths = headers.map((h) => `<th>${h}</th>`).join("");
+  const trs = rows
+    .map((r) => `<tr>${r.map((c) => `<td>${c ?? "—"}</td>`).join("")}</tr>`)
+    .join("");
+  return `<table class="print-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
+}
+
+/* ═══════════════════════════════ REPORT TABS ═══════════════════════════════ */
+
+function StudentsReport({ classes, classId, setClassId, school }) {
+  const rows = DB.getStudents().filter((s) => !classId || s.classId === classId);
+
+  function downloadPDF() {
+    const tableRows = rows.map((s, i) => [
+      i + 1,
+      s.name,
+      DB.getClassById(s.classId)?.displayName || "—",
+      s.rollNo || "—",
+      s.fatherName || s.motherName || s.guardianName || "—",
+      s.fatherMobile || s.motherMobile || s.guardianMobile || "—",
+    ]);
+    printPage({
+      schoolName: school?.name,
+      schoolLogo: school?.logo,
+      title: "Students Report",
+      subtitle: classId ? DB.getClassById(classId)?.displayName : "All Classes",
+      bodyHtml: tableHtml(["#", "Name", "Class", "Roll", "Parent", "Mobile"], tableRows),
+    });
+  }
+
   return (
     <>
       <Field label="Class">
-        <Select
-          value={classId}
-          onChange={setClassId}
-          options={optionList(classes, "All Classes")}
-        />
+        <Select value={classId} onChange={setClassId}
+          options={optionList(classes, "All Classes")} />
       </Field>
-      <button
-        className="btn btn-outline btn-sm mb-8"
-        onClick={() =>
-          exportRows("students.csv", [
-            ["Name", "Class", "Roll", "PEN", "Father", "Father Mobile", "Mother", "Mother Mobile", "Guardian", "Guardian Mobile"],
-            ...rows.map((s) => [
-              s.name,
-              DB.getClassById(s.classId)?.displayName,
-              s.rollNo,
-              s.pen,
-              s.fatherName,
-              s.fatherMobile,
-              s.motherName,
-              s.motherMobile,
-              s.guardianName,
-              s.guardianMobile,
-            ]),
-          ])
-        }
-      >
-        Export CSV
-      </button>
+      <PdfBtn onClick={downloadPDF} />
       <RptTable
-        headers={["#", "Name", "Class", "Roll", "Father/Mother", "Mobile"]}
+        headers={["#", "Name", "Class", "Roll", "Parent", "Mobile"]}
         rows={rows.map((s, i) => [
-          i + 1,
-          s.name,
+          i + 1, s.name,
           DB.getClassById(s.classId)?.displayName || "—",
           s.rollNo || "—",
           s.fatherName || s.motherName || s.guardianName || "—",
@@ -62,75 +83,74 @@ function StudentsReport({ classes, classId, setClassId, exportRows }) {
   );
 }
 
-function StaffReport({ exportRows }) {
+function StaffReport({ school }) {
   const rows = DB.getStaff();
+
+  function downloadPDF() {
+    printPage({
+      schoolName: school?.name,
+      schoolLogo: school?.logo,
+      title: "Staff Report",
+      bodyHtml: tableHtml(
+        ["Name", "Type", "Designation", "Salary", "Mobile"],
+        rows.map((s) => [s.name, s.staffType, s.designation, money(s.salary), s.mobile || "—"]),
+      ),
+    });
+  }
+
   return (
     <>
-      <button
-        className="btn btn-outline btn-sm mb-8"
-        onClick={() =>
-          exportRows("staff.csv", [
-            ["Name", "Type", "Designation", "Salary", "Mobile"],
-            ...rows.map((s) => [
-              s.name,
-              s.staffType,
-              s.designation,
-              s.salary,
-              s.mobile,
-            ]),
-          ])
-        }
-      >
-        Export CSV
-      </button>
+      <PdfBtn onClick={downloadPDF} />
       <RptTable
         headers={["Name", "Type", "Designation", "Salary", "Mobile"]}
-        rows={rows.map((s) => [
-          s.name,
-          s.staffType,
-          s.designation,
-          money(s.salary),
-          s.mobile,
-        ])}
+        rows={rows.map((s) => [s.name, s.staffType, s.designation, money(s.salary), s.mobile || "—"])}
       />
     </>
   );
 }
 
-function FeesReport({ from, to, setFrom, setTo, exportRows }) {
+function FeesReport({ from, to, setFrom, setTo, school }) {
   const rows = DB.getFees().filter(
     (f) => (!from || f.date >= from) && (!to || f.date <= to),
   );
   const total = rows.reduce((s, f) => s + Number(f.paidAmount || 0), 0);
+
+  function downloadPDF() {
+    const tRows = rows.map((f) => [
+      DB.getStudentById(f.studentId)?.name || "Deleted",
+      f.label || f.feeType,
+      money(f.paidAmount),
+      money(f.totalAmount),
+      DB.fmtDate(f.date),
+      f.receiptNo || "—",
+    ]);
+    const summary = `<div style="margin-bottom:12px;font-weight:700;font-size:14px;">
+      Total Collected: <span style="color:#2e7d32">${money(total)}</span>
+    </div>`;
+    printPage({
+      schoolName: school?.name,
+      schoolLogo: school?.logo,
+      title: "Fee Collection Report",
+      subtitle: from && to ? `${DB.fmtDate(from)} to ${DB.fmtDate(to)}` : "",
+      bodyHtml: summary + tableHtml(
+        ["Student", "Fee", "Paid", "Total", "Date", "Receipt #"],
+        tRows,
+      ),
+    });
+  }
+
   return (
     <>
       <div className="card">
         <Input label="From" type="date" value={from} onChange={setFrom} />
-        <Input label="To" type="date" value={to} onChange={setTo} />
+        <Input label="To"   type="date" value={to}   onChange={setTo}   />
       </div>
       {rows.length > 0 && (
         <div className="stat-grid">
           <StatCard label="Total Collected" value={money(total)} cls="green" />
         </div>
       )}
-      <button
-        className="btn btn-outline btn-sm mb-8"
-        onClick={() =>
-          exportRows("fees.csv", [
-            ["Student", "Fee", "Paid", "Total", "Date", "Receipt"],
-            ...rows.map((f) => [
-              DB.getStudentById(f.studentId)?.name || "Deleted",
-              f.label || f.feeType,
-              f.paidAmount,
-              f.totalAmount,
-              f.date,
-              f.receiptNo || "",
-            ]),
-          ])
-        }
-      >
-        Export CSV
-      </button>
+      <PdfBtn onClick={downloadPDF} />
       <RptTable
         headers={["Student", "Fee", "Paid", "Total", "Date"]}
         rows={rows.map((f) => [
@@ -145,49 +165,86 @@ function FeesReport({ from, to, setFrom, setTo, exportRows }) {
   );
 }
 
-function ExpensesReport({ month, setMonth, exportRows }) {
-  const rows = DB.getExpenses().filter((i) => i.date.startsWith(month));
+function ExpensesReport({ month, setMonth, school }) {
+  const rows = DB.getExpenses().filter(
+    (i) => i.type !== "budget" && i.date.startsWith(month),
+  );
+  const income  = rows.filter((r) => r.type === "income").reduce((s, i) => s + Number(i.amount), 0);
+  const expense = rows.filter((r) => r.type === "expense").reduce((s, i) => s + Number(i.amount), 0);
+
+  function downloadPDF() {
+    const summary = `
+      <div style="display:flex;gap:16px;margin-bottom:14px;">
+        <div style="flex:1;border:1px solid #ddd;border-radius:8px;padding:10px;text-align:center;">
+          <div style="font-size:11px;color:#666;">Income</div>
+          <div style="font-size:18px;font-weight:700;color:#2e7d32;">${money(income)}</div>
+        </div>
+        <div style="flex:1;border:1px solid #ddd;border-radius:8px;padding:10px;text-align:center;">
+          <div style="font-size:11px;color:#666;">Expense</div>
+          <div style="font-size:18px;font-weight:700;color:#c62828;">${money(expense)}</div>
+        </div>
+        <div style="flex:1;border:1px solid #ddd;border-radius:8px;padding:10px;text-align:center;">
+          <div style="font-size:11px;color:#666;">Balance</div>
+          <div style="font-size:18px;font-weight:700;color:${income - expense >= 0 ? "#2e7d32" : "#c62828"};">${money(income - expense)}</div>
+        </div>
+      </div>`;
+    printPage({
+      schoolName: school?.name,
+      schoolLogo: school?.logo,
+      title: "Expenses & Income Report",
+      subtitle: month,
+      bodyHtml: summary + tableHtml(
+        ["Date", "Type", "Title", "Category", "Amount"],
+        rows.map((e) => [DB.fmtDate(e.date), e.type, e.title, e.category, money(e.amount)]),
+      ),
+    });
+  }
+
   return (
     <>
       <div className="card">
         <Input label="Month" type="month" value={month} onChange={setMonth} />
       </div>
-      <button
-        className="btn btn-outline btn-sm mb-8"
-        onClick={() =>
-          exportRows("expenses.csv", [
-            ["Date", "Type", "Title", "Category", "Amount"],
-            ...rows.map((e) => [e.date, e.type, e.title, e.category, e.amount]),
-          ])
-        }
-      >
-        Export CSV
-      </button>
+      <PdfBtn onClick={downloadPDF} />
       <RptTable
         headers={["Date", "Type", "Title", "Category", "Amount"]}
-        rows={rows.map((e) => [
-          DB.fmtDate(e.date),
-          e.type,
-          e.title,
-          e.category,
-          money(e.amount),
-        ])}
+        rows={rows.map((e) => [DB.fmtDate(e.date), e.type, e.title, e.category, money(e.amount)])}
       />
     </>
   );
 }
 
-function PendingReport({ exportRows }) {
+function PendingReport({ school }) {
   const rows = DB.getStudents()
     .map((s) => {
-      const fees = DB.getFeesByStudent(s.id);
-      const paid = fees.reduce((t, f) => t + Number(f.paidAmount || 0), 0);
+      const fees  = DB.getFeesByStudent(s.id);
+      const paid  = fees.reduce((t, f) => t + Number(f.paidAmount  || 0), 0);
       const total = fees.reduce((t, f) => t + Number(f.totalAmount || 0), 0);
       return { s, paid, total, pending: total - paid };
     })
     .filter((r) => r.pending > 0)
     .sort((a, b) => b.pending - a.pending);
   const grand = rows.reduce((t, r) => t + r.pending, 0);
+
+  function downloadPDF() {
+    const summary = `<div style="margin-bottom:12px;font-weight:700;font-size:14px;">
+      Total Pending: <span style="color:#c62828">${money(grand)}</span>
+    </div>`;
+    printPage({
+      schoolName: school?.name,
+      schoolLogo: school?.logo,
+      title: "Pending Fees Report",
+      bodyHtml: summary + tableHtml(
+        ["Student", "Class", "Paid", "Total", "Pending"],
+        rows.map((r) => [
+          r.s.name,
+          DB.getClassById(r.s.classId)?.displayName || "—",
+          money(r.paid), money(r.total), money(r.pending),
+        ]),
+      ),
+    });
+  }
+
   return (
     <>
       {rows.length > 0 && (
@@ -195,129 +252,179 @@ function PendingReport({ exportRows }) {
           <StatCard label="Total Pending" value={money(grand)} cls="red" />
         </div>
       )}
-      <button
-        className="btn btn-outline btn-sm mb-8"
-        onClick={() =>
-          exportRows("pending_fees.csv", [
-            ["Student", "Class", "Paid", "Total", "Pending"],
-            ...rows.map((r) => [
-              r.s.name,
-              DB.getClassById(r.s.classId)?.displayName,
-              r.paid,
-              r.total,
-              r.pending,
-            ]),
-          ])
-        }
-      >
-        Export CSV
-      </button>
+      <PdfBtn onClick={downloadPDF} />
       <RptTable
         headers={["Student", "Class", "Paid", "Total", "Pending"]}
         rows={rows.map((r) => [
           r.s.name,
           DB.getClassById(r.s.classId)?.displayName || "—",
-          money(r.paid),
-          money(r.total),
-          money(r.pending),
+          money(r.paid), money(r.total), money(r.pending),
         ])}
       />
     </>
   );
 }
 
-function AttendanceReport({
-  classes,
-  classId,
-  setClassId,
-  month,
-  setMonth,
-  exportRows,
-}) {
+function AttendanceReport({ classes, classId, setClassId, month, setMonth, school }) {
   const students = classId ? DB.getStudentsByClass(classId) : [];
-  const att = classId && month ? DB.getAttByClassMonth(classId, month) : [];
+  const att      = classId && month ? DB.getAttByClassMonth(classId, month) : [];
+
   const tableRows = students.map((s) => {
-    let p = 0,
-      a = 0,
-      l = 0;
+    let p = 0, a = 0, l = 0;
     att.forEach((day) => {
       const r = day.records.find((x) => x.studentId === s.id);
       if (r?.status === "P") p++;
       else if (r?.status === "A") a++;
       else if (r?.status === "L") l++;
     });
-    return [
-      s.name,
-      p,
-      a,
-      l,
-      att.length ? Math.round((p / att.length) * 100) + "%" : "—",
-    ];
+    return [s.name, p, a, l, att.length ? Math.round((p / att.length) * 100) + "%" : "—"];
   });
+
+  function downloadPDF() {
+    printPage({
+      schoolName: school?.name,
+      schoolLogo: school?.logo,
+      title: "Attendance Report",
+      subtitle: `${DB.getClassById(classId)?.displayName || "All"} · ${month}`,
+      bodyHtml: tableHtml(["Student", "Present", "Absent", "Late", "%"], tableRows),
+    });
+  }
+
   return (
     <>
       <div className="card">
         <Field label="Class">
-          <Select
-            value={classId}
-            onChange={setClassId}
-            options={optionList(classes, "-- Select Class --")}
-          />
+          <Select value={classId} onChange={setClassId}
+            options={optionList(classes, "-- Select Class --")} />
         </Field>
         <Input label="Month" type="month" value={month} onChange={setMonth} />
       </div>
-      <button
-        className="btn btn-outline btn-sm mb-8"
-        onClick={() =>
-          exportRows("attendance.csv", [
-            ["Student", "Present", "Absent", "Leave", "%"],
-            ...tableRows,
-          ])
-        }
-      >
-        Export CSV
-      </button>
+      <PdfBtn onClick={downloadPDF} />
       <RptTable headers={["Student", "P", "A", "L", "%"]} rows={tableRows} />
     </>
   );
 }
 
-function ResultsReport({
-  classes,
-  classId,
-  setClassId,
-  examId,
-  setExamId,
-  exportRows,
-  printCard,
-}) {
-  const exams = classId ? DB.getExamsByClass(classId) : DB.getExams();
+function ResultsReport({ classes, classId, setClassId, examId, setExamId, school }) {
+  const exams    = classId ? DB.getExamsByClass(classId) : DB.getExams();
   const students = classId ? DB.getStudentsByClass(classId) : DB.getStudents();
+
   const rows = students
     .map((s) => {
       const allMarks = DB.getMarks().filter(
         (m) => m.studentId === s.id && (!examId || m.examId === examId),
       );
       if (!allMarks.length) return null;
-      const exam = examId ? DB.getExamById(examId) : null;
-      const max = exam?.maxMark || 100;
-      const pass = exam?.passMark || 35;
+      const exam     = examId ? DB.getExamById(examId) : null;
+      const maxMark  = exam?.maxMark  || 100;
+      const passMark = exam?.passMark || 35;
       const obtained = allMarks.reduce((t, m) => t + Number(m.obtained || 0), 0);
-      const total = allMarks.length * max;
-      const pct = total ? Math.round((obtained / total) * 100) : 0;
-      // Fail if ANY subject is below passMark (not just overall %)
-      const passed = allMarks.every((m) => Number(m.obtained || 0) >= pass);
-      return {
-        s,
-        obtained,
-        total,
-        pct,
-        grade: DB.getGrade(pct),
-        passed,
-      };
+      const total    = allMarks.length * maxMark;
+      const pct      = total ? Math.round((obtained / total) * 100) : 0;
+      const passed   = allMarks.every((m) => Number(m.obtained || 0) >= passMark);
+      return { s, obtained, total, pct, grade: DB.getGrade(pct), passed };
     })
     .filter(Boolean)
     .sort((a, b) => b.pct - a.pct);
+
+  function printSingleCard(studentId) {
+    const s   = DB.getStudentById(studentId);
+    if (!s) return;
+    const cls  = DB.getClassById(s.classId);
+    const exam = examId ? DB.getExamById(examId) : null;
+    const marks = DB.getMarks().filter(
+      (m) => m.studentId === studentId && (!examId || m.examId === examId),
+    );
+    const maxMark  = exam?.maxMark  || 100;
+    const passMark = exam?.passMark || 35;
+    const obtained = marks.reduce((t, m) => t + Number(m.obtained || 0), 0);
+    const total    = marks.length * maxMark;
+    const pct      = total > 0 ? Math.round((obtained / total) * 100) : 0;
+    const grade    = DB.getGrade(pct);
+    const passed   = marks.every((m) => Number(m.obtained || 0) >= passMark);
+    const parent   = s.fatherName || s.motherName || s.guardianName || "—";
+
+    const subjectRows = marks.map((m) => {
+      const mp = maxMark > 0 ? Math.round((Number(m.obtained) / maxMark) * 100) : 0;
+      const subPass = Number(m.obtained) >= passMark;
+      return `<tr>
+        <td>${m.subject}</td>
+        <td style="text-align:center;font-weight:700;color:${subPass ? "#2e7d32" : "#c62828"}">${m.obtained}</td>
+        <td style="text-align:center">${maxMark}</td>
+        <td style="text-align:center">${mp}%</td>
+        <td style="text-align:center"><span style="padding:2px 8px;border-radius:12px;font-size:11px;font-weight:700;background:${subPass ? "#e8f5e9" : "#ffebee"};color:${subPass ? "#2e7d32" : "#c62828"}">${DB.getGrade(mp).g}</span></td>
+      </tr>`;
+    }).join("");
+
+    const logoHtml = school?.logo
+      ? `<img src="${school.logo}" style="height:50px;width:50px;object-fit:cover;border-radius:8px;margin-right:12px;vertical-align:middle;" />`
+      : "";
+
+    printPage({
+      schoolName: school?.name,
+      schoolLogo: school?.logo,
+      title: exam ? `${exam.name} — ${exam.type}` : "Result Card",
+      subtitle: cls?.displayName,
+      bodyHtml: `
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;padding:12px;background:#f0f4ff;border-radius:10px;">
+          <div style="width:56px;height:56px;border-radius:50%;background:#1565c0;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex-shrink:0;">
+            ${s.photo ? `<img src="${s.photo}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;" />` : s.name.charAt(0)}
+          </div>
+          <div>
+            <div style="font-size:17px;font-weight:700;">${s.name}</div>
+            <div style="font-size:12px;color:#555;">Class: ${cls?.displayName || "—"} &nbsp;|&nbsp; Roll: ${s.rollNo || "—"} &nbsp;|&nbsp; Parent: ${parent}</div>
+          </div>
+        </div>
+
+        <table class="print-table">
+          <thead><tr><th>Subject</th><th style="text-align:center">Marks</th><th style="text-align:center">Max</th><th style="text-align:center">%</th><th style="text-align:center">Grade</th></tr></thead>
+          <tbody>${subjectRows}</tbody>
+        </table>
+
+        <div style="display:flex;gap:12px;margin-top:16px;">
+          <div style="flex:1;border:2px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
+            <div style="font-size:11px;color:#666;text-transform:uppercase;letter-spacing:0.5px;">Total</div>
+            <div style="font-size:22px;font-weight:800;">${obtained}/${total}</div>
+          </div>
+          <div style="flex:1;border:2px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
+            <div style="font-size:11px;color:#666;text-transform:uppercase;letter-spacing:0.5px;">Percentage</div>
+            <div style="font-size:22px;font-weight:800;">${pct}%</div>
+          </div>
+          <div style="flex:1;border:2px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
+            <div style="font-size:11px;color:#666;text-transform:uppercase;letter-spacing:0.5px;">Grade</div>
+            <div style="font-size:22px;font-weight:800;">${grade.g}</div>
+          </div>
+          <div style="flex:1;border:2px solid ${passed ? "#2e7d32" : "#c62828"};border-radius:10px;padding:12px;text-align:center;background:${passed ? "#e8f5e9" : "#ffebee"};">
+            <div style="font-size:11px;color:#666;text-transform:uppercase;letter-spacing:0.5px;">Result</div>
+            <div style="font-size:22px;font-weight:800;color:${passed ? "#2e7d32" : "#c62828"}">${passed ? "PASS" : "FAIL"}</div>
+          </div>
+        </div>
+
+        <div style="margin-top:24px;border-top:1px dashed #ccc;padding-top:12px;font-size:11px;color:#888;text-align:center;">
+          Signature: _________________________ &nbsp;&nbsp;&nbsp; Date: _________________________
+        </div>`,
+    });
+  }
+
+  function downloadAllPDF() {
+    printPage({
+      schoolName: school?.name,
+      schoolLogo: school?.logo,
+      title: "Results Report",
+      subtitle: examId ? DB.getExamById(examId)?.name : "All Exams",
+      bodyHtml: tableHtml(
+        ["Rank", "Student", "Class", "Marks", "%", "Grade", "Result"],
+        rows.map((r, i) => [
+          i + 1, r.s.name,
+          DB.getClassById(r.s.classId)?.displayName || "—",
+          `${r.obtained}/${r.total}`,
+          r.pct + "%",
+          r.grade.g,
+          r.passed ? "Pass" : "Fail",
+        ]),
+      ),
+    });
+  }
 
   return (
     <>
@@ -325,10 +432,7 @@ function ResultsReport({
         <Field label="Class">
           <Select
             value={classId}
-            onChange={(v) => {
-              setClassId(v);
-              setExamId("");
-            }}
+            onChange={(v) => { setClassId(v); setExamId(""); }}
             options={optionList(classes, "All Classes")}
           />
         </Field>
@@ -338,32 +442,14 @@ function ResultsReport({
             onChange={setExamId}
             options={[
               { value: "", label: "-- All Exams --" },
-              ...exams.map((e) => ({
-                value: e.id,
-                label: `${e.name} (${e.type})`,
-              })),
+              ...exams.map((e) => ({ value: e.id, label: `${e.name} (${e.type})` })),
             ]}
           />
         </Field>
       </div>
-      <button
-        className="btn btn-outline btn-sm mb-8"
-        onClick={() =>
-          exportRows("results.csv", [
-            ["Rank", "Student", "Marks", "%", "Grade", "Result"],
-            ...rows.map((r, i) => [
-              i + 1,
-              r.s.name,
-              `${r.obtained}/${r.total}`,
-              r.pct + "%",
-              r.grade.g,
-              r.passed ? "Pass" : "Fail",
-            ]),
-          ])
-        }
-      >
-        Export CSV
-      </button>
+
+      {rows.length > 0 && <PdfBtn onClick={downloadAllPDF} />}
+
       {!rows.length ? (
         <Empty title="No marks found" sub="Select a class and exam" />
       ) : (
@@ -383,37 +469,28 @@ function ResultsReport({
             <tbody>
               {rows.map((r, i) => (
                 <tr key={r.s.id}>
-                  <td>
-                    <b>{i + 1}</b>
-                  </td>
+                  <td><b>{i + 1}</b></td>
                   <td>{r.s.name}</td>
+                  <td>{r.obtained}/{r.total}</td>
+                  <td><b>{r.pct}%</b></td>
+                  <td><span className={`badge ${r.grade.cls}`}>{r.grade.g}</span></td>
                   <td>
-                    {r.obtained}/{r.total}
-                  </td>
-                  <td>
-                    <b>{r.pct}%</b>
-                  </td>
-                  <td>
-                    <span className={`badge ${r.grade.cls}`}>{r.grade.g}</span>
-                  </td>
-                  <td>
-                    <span
-                      className={`badge ${r.passed ? "badge-green" : "badge-red"}`}
-                    >
+                    <span className={`badge ${r.passed ? "badge-green" : "badge-red"}`}>
                       {r.passed ? "Pass" : "Fail"}
                     </span>
                   </td>
                   <td>
                     <button
                       className="btn btn-outline btn-xs"
-                      style={{
-                        display: "inline-flex",
-                        gap: 4,
-                        alignItems: "center",
-                      }}
-                      onClick={() => printCard(r.s.id, examId)}
+                      style={{ display: "inline-flex", gap: 4, alignItems: "center" }}
+                      onClick={() => printSingleCard(r.s.id)}
                     >
-                      <PrintIcon size={13} /> Print
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+                        <path d="M14 2v6h6M12 18v-6M9 15l3 3 3-3"/>
+                      </svg>
+                      PDF
                     </button>
                   </td>
                 </tr>
@@ -426,152 +503,55 @@ function ResultsReport({
   );
 }
 
+/* ═══════════════════════════════ PAGE ═══════════════════════════════ */
+
 export function ReportsPage({ tick, toast, school }) {
-  const [tab, setTab] = useState("students");
+  const [tab, setTab]             = useState("students");
   const [studentClass, setStudentClass] = useState("");
-  const [feeFrom, setFeeFrom] = useState(
+  const [feeFrom, setFeeFrom]     = useState(
     new Date(new Date().getFullYear(), new Date().getMonth(), 1)
-      .toISOString()
-      .split("T")[0],
+      .toISOString().split("T")[0],
   );
-  const [feeTo, setFeeTo] = useState(DB.today());
-  const [expMonth, setExpMonth] = useState(DB.thisMonth());
-  const [attClass, setAttClass] = useState("");
-  const [attMonth, setAttMonth] = useState(DB.thisMonth());
-  const [resClass, setResClass] = useState("");
-  const [resExam, setResExam] = useState("");
+  const [feeTo,   setFeeTo]       = useState(DB.today());
+  const [expMonth, setExpMonth]   = useState(DB.thisMonth());
+  const [attClass, setAttClass]   = useState("");
+  const [attMonth, setAttMonth]   = useState(DB.thisMonth());
+  const [resClass, setResClass]   = useState("");
+  const [resExam,  setResExam]    = useState("");
   const classes = DB.getClasses();
-  const TABS = [
-    "students",
-    "staff",
-    "fees",
-    "expenses",
-    "pending",
-    "attendance",
-    "results",
-  ];
 
-  function exportRows(filename, rows) {
-    if (rows.length <= 1) return toast("No data to export");
-    const csv = rows
-      .map((r) =>
-        r.map((c) => '"' + String(c ?? "").replace(/"/g, '""') + '"').join(","),
-      )
-      .join("\n");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
-    a.download = filename;
-    a.click();
-    toast("Exported successfully");
-  }
-
-  function printCard(studentId, examId) {
-    const s = DB.getStudentById(studentId);
-    const cls = DB.getClassById(s.classId);
-    const exam = examId ? DB.getExamById(examId) : null;
-    const marks = DB.getMarks().filter(
-      (m) => m.studentId === studentId && (!examId || m.examId === examId),
-    );
-    const maxMark = exam?.maxMark || 100;
-    const passMark = exam?.passMark || 35;
-    const obtained = marks.reduce((t, m) => t + Number(m.obtained || 0), 0);
-    const total = marks.length * maxMark;
-    const pct = total > 0 ? Math.round((obtained / total) * 100) : 0;
-    const grade = DB.getGrade(pct);
-    // Fail if ANY subject is below passMark
-    const pass = marks.every((m) => Number(m.obtained || 0) >= passMark);
-    const schoolName = school?.name || "School Manager";
-
-    const subjectRows = marks
-      .map((m) => {
-        const mp = maxMark > 0 ? Math.round((m.obtained / maxMark) * 100) : 0;
-        return `<tr><td>${m.subject}</td><td style="text-align:center">${m.obtained}</td><td style="text-align:center">${maxMark}</td><td style="text-align:center">${mp}%</td><td style="text-align:center">${DB.getGrade(mp).g}</td></tr>`;
-      })
-      .join("");
-
-    document.getElementById("printArea").innerHTML = `
-      <div class="report-card-print">
-        <h2>${schoolName}</h2>
-        <h3>${exam ? exam.name + " — " + exam.type : "Result"} · Report Card</h3>
-        <table><tr><td><b>Name:</b> ${s.name}</td><td><b>Class:</b> ${cls?.displayName || "—"}</td></tr>
-          <tr><td><b>Roll No:</b> ${s.rollNo || "—"}</td><td><b>Parent:</b> ${s.parentName}</td></tr></table>
-        <table>
-          <thead><tr><th>Subject</th><th>Marks</th><th>Max</th><th>%</th><th>Grade</th></tr></thead>
-          <tbody>${subjectRows}</tbody>
-        </table>
-        <div class="summary-row">
-          <div class="summary-box"><div class="summary-label">Total</div><div class="summary-value">${obtained}/${total}</div></div>
-          <div class="summary-box"><div class="summary-label">Percentage</div><div class="summary-value">${pct}%</div></div>
-          <div class="summary-box"><div class="summary-label">Grade</div><div class="summary-value">${grade.g}</div></div>
-          <div class="summary-box"><div class="summary-label">Result</div><div class="summary-value" style="color:${pass ? "#2E7D32" : "#C62828"}">${pass ? "PASS" : "FAIL"}</div></div>
-        </div>
-      </div>`;
-    document.getElementById("printArea").style.display = "block";
-    window.print();
-    document.getElementById("printArea").style.display = "none";
-  }
+  const { handlers } = useSwipeTabs(REPORT_TABS, tab, setTab);
+  const tabIdx = REPORT_TABS.indexOf(tab);
 
   return (
     <>
       <Section title="Reports" />
       <div className="tab-row">
-        {TABS.map((t) => (
-          <button
-            key={t}
+        {REPORT_TABS.map((t) => (
+          <button key={t}
             className={`tab-btn ${tab === t ? "active" : ""}`}
-            onClick={() => setTab(t)}
-          >
+            onClick={() => setTab(t)}>
             {t.charAt(0).toUpperCase() + t.slice(1)}
           </button>
         ))}
       </div>
-      {tab === "students" && (
-        <StudentsReport
-          classes={classes}
-          classId={studentClass}
-          setClassId={setStudentClass}
-          exportRows={exportRows}
-        />
-      )}
-      {tab === "staff" && <StaffReport exportRows={exportRows} />}
-      {tab === "fees" && (
-        <FeesReport
-          from={feeFrom}
-          to={feeTo}
-          setFrom={setFeeFrom}
-          setTo={setFeeTo}
-          exportRows={exportRows}
-        />
-      )}
-      {tab === "expenses" && (
-        <ExpensesReport
-          month={expMonth}
-          setMonth={setExpMonth}
-          exportRows={exportRows}
-        />
-      )}
-      {tab === "pending" && <PendingReport exportRows={exportRows} />}
-      {tab === "attendance" && (
-        <AttendanceReport
-          classes={classes}
-          classId={attClass}
-          setClassId={setAttClass}
-          month={attMonth}
-          setMonth={setAttMonth}
-          exportRows={exportRows}
-        />
-      )}
-      {tab === "results" && (
-        <ResultsReport
-          classes={classes}
-          classId={resClass}
-          setClassId={setResClass}
-          examId={resExam}
-          setExamId={setResExam}
-          exportRows={exportRows}
-          printCard={printCard}
-        />
-      )}
+
+      {/* Swipe hint */}
+      <div className="swipe-hint" style={{ justifyContent: "space-between", marginBottom: 4 }}>
+        {tabIdx > 0 && <span>‹ {REPORT_TABS[tabIdx - 1].charAt(0).toUpperCase() + REPORT_TABS[tabIdx - 1].slice(1)}</span>}
+        <span style={{ flex: 1 }} />
+        {tabIdx < REPORT_TABS.length - 1 && <span>{REPORT_TABS[tabIdx + 1].charAt(0).toUpperCase() + REPORT_TABS[tabIdx + 1].slice(1)} ›</span>}
+      </div>
+
+      <div {...handlers}>
+        {tab === "students"   && <StudentsReport   classes={classes} classId={studentClass} setClassId={setStudentClass} school={school} />}
+        {tab === "staff"      && <StaffReport      school={school} />}
+        {tab === "fees"       && <FeesReport       from={feeFrom} to={feeTo} setFrom={setFeeFrom} setTo={setFeeTo} school={school} />}
+        {tab === "expenses"   && <ExpensesReport   month={expMonth} setMonth={setExpMonth} school={school} />}
+        {tab === "pending"    && <PendingReport    school={school} />}
+        {tab === "attendance" && <AttendanceReport classes={classes} classId={attClass} setClassId={setAttClass} month={attMonth} setMonth={setAttMonth} school={school} />}
+        {tab === "results"    && <ResultsReport    classes={classes} classId={resClass} setClassId={setResClass} examId={resExam} setExamId={setResExam} school={school} />}
+      </div>
     </>
   );
 }

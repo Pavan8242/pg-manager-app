@@ -490,6 +490,29 @@ export const DB = (() => {
   function saveSessions(list) {
     localStorage.setItem("sessions", JSON.stringify(list));
   }
+
+  /**
+   * Ensure every school has a "Default" session whose ID === schoolId.
+   * This means the existing data stored under {schoolId}_* is automatically
+   * the default session's data — zero migration needed.
+   *
+   * Call this once at login time for each school.
+   */
+  function ensureDefaultSession(schoolId) {
+    const list = getSessions();
+    const already = list.find((s) => s.id === schoolId);
+    if (already) return; // already exists
+    list.unshift({
+      id:        schoolId,          // key = schoolId → reads existing data
+      schoolId:  schoolId,
+      name:      "Default",
+      isDefault: true,
+      startDate: "",
+      endDate:   "",
+    });
+    saveSessions(list);
+  }
+
   function addSession(data) {
     const list = getSessions();
     const item = { id: uid(), ...data, isActive: false };
@@ -503,15 +526,19 @@ export const DB = (() => {
     if (idx > -1) { list[idx] = { ...list[idx], ...data }; saveSessions(list); }
   }
   function deleteSession(id) {
+    // Never delete the default session's record (its id === schoolId)
+    // Just remove it from the sessions list; do NOT wipe its data keys
+    const session = getSessions().find((s) => s.id === id);
     saveSessions(getSessions().filter((s) => s.id !== id));
-    // also clean up session-scoped data
-    [
-      "classes","students","staff","feeStructure","fees","expenses",
-      "attendance","staffAttendance","exams","marks","holidays","dashboardOrder",
-    ].forEach((k) => localStorage.removeItem(id + "_" + k));
+    // Only wipe data keys for non-default sessions
+    if (!session?.isDefault) {
+      [
+        "classes","students","staff","feeStructure","fees","expenses",
+        "attendance","staffAttendance","exams","marks","holidays","dashboardOrder",
+      ].forEach((k) => localStorage.removeItem(id + "_" + k));
+    }
   }
   function setActiveSession(schoolId, sessionId) {
-    // store active session per school globally
     const map = JSON.parse(localStorage.getItem("activeSession")) || {};
     map[schoolId] = sessionId;
     localStorage.setItem("activeSession", JSON.stringify(map));
@@ -524,7 +551,6 @@ export const DB = (() => {
     return getSessions().filter((s) => s.schoolId === schoolId);
   }
   function copySessionData(fromSessionId, toSessionId) {
-    // Copy classes, students, staff, fee structure (not payments/attendance/marks)
     ["classes","students","staff","feeStructure"].forEach((k) => {
       const data = JSON.parse(localStorage.getItem(fromSessionId + "_" + k)) || [];
       localStorage.setItem(toSessionId + "_" + k, JSON.stringify(data));
@@ -683,5 +709,6 @@ export const DB = (() => {
     getActiveSessionId,
     getSessionsBySchool,
     copySessionData,
+    ensureDefaultSession,
   };
 })();

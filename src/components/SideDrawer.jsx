@@ -17,8 +17,7 @@ import {
 
 const DRAWER_ITEMS = [
   { id: "dashboard", label: "Home", icon: "home" },
-  { id: "classes", label: "Classes", icon: "classes" },
-  { id: "students", label: "Students", icon: "students" },
+  { id: "classes", label: "Classes & Students", icon: "classes" },
   { id: "staff", label: "Staff", icon: "staff" },
   { id: "fees", label: "Fees", icon: "fees" },
   { id: "expenses", label: "Expenses", icon: "expenses" },

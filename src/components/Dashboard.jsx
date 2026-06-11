@@ -4,7 +4,6 @@ import { DrawerIcon } from "./SideDrawer.jsx";
 
 const DEFAULT_ITEMS = [
   { id: "classes",    label: "Classes",    icon: "classes",    color: "" },
-  { id: "students",   label: "Students",   icon: "students",   color: "green" },
   { id: "staff",      label: "Staff",      icon: "staff",      color: "" },
   { id: "fees",       label: "Fees",       icon: "fees",       color: "green" },
   { id: "expenses",   label: "Expenses",   icon: "expenses",   color: "orange" },

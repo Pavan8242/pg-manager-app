@@ -3,7 +3,7 @@ import { DB } from "../db.js";
 import { Section, ListItem, Empty, PrereqBanner } from "../components/UI.jsx";
 
 export function ExamsPage({ tick, refresh, toast, openSheet, askConfirm }) {
-  const exams = useMemo(() => DB.getExams(), [tick]);
+  const exams   = useMemo(() => DB.getExams(),   [tick]);
   const classes = useMemo(() => DB.getClasses(), [tick]);
 
   function remove(id) {
@@ -27,6 +27,7 @@ export function ExamsPage({ tick, refresh, toast, openSheet, askConfirm }) {
           + Create Exam
         </button>
       </Section>
+
       {!classes.length && (
         <PrereqBanner
           message="Add classes and students before creating exams."
@@ -34,6 +35,7 @@ export function ExamsPage({ tick, refresh, toast, openSheet, askConfirm }) {
           onAction={() => openSheet({ type: "class" })}
         />
       )}
+
       {!exams.length ? (
         <Empty
           title="No exams yet"
@@ -51,23 +53,27 @@ export function ExamsPage({ tick, refresh, toast, openSheet, askConfirm }) {
               sub={`${cls?.displayName || "—"} · ${exam.type}`}
               extra={`${exam.subjects.length} subject(s) · Max: ${exam.maxMark} · Pass: ${exam.passMark}`}
               actions={
-                <div
-                  style={{ display: "flex", flexDirection: "column", gap: 4 }}
-                >
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                   <button
                     className="btn btn-primary btn-xs"
                     onClick={() => openSheet({ type: "marks", item: exam })}
                   >
-                    Marks
+                    Enter Marks
                   </button>
                   <button
                     className="btn btn-outline btn-xs"
+                    onClick={() => openSheet({ type: "viewMarks", item: exam })}
+                  >
+                    View Marks
+                  </button>
+                  <button
+                    className="btn btn-ghost btn-xs"
                     onClick={() => openSheet({ type: "examCopy", item: exam })}
                   >
                     Copy
                   </button>
                   <button
-                    className="btn btn-danger  btn-xs"
+                    className="btn btn-danger btn-xs"
                     onClick={() => remove(exam.id)}
                   >
                     ✕

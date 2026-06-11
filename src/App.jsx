@@ -10,7 +10,6 @@ import { SheetHost } from "./components/SheetHost.jsx";
 import { ConfirmDialog, Toast } from "./components/UI.jsx";
 
 import { ClassesPage } from "./pages/ClassesPage.jsx";
-import { StudentsPage } from "./pages/StudentsPage.jsx";
 import { StaffPage } from "./pages/StaffPage.jsx";
 import { FeesPage } from "./pages/FeesPage.jsx";
 import { ExpensesPage } from "./pages/ExpensesPage.jsx";
@@ -108,12 +107,16 @@ export function App() {
   }, [confirm, drawer, page, school, sheet]);
 
   function loginSuccess(s) {
-    // Resolve active session (or use school id as default namespace)
+    // Guarantee a "Default" session exists that maps to the school's original data
+    DB.ensureDefaultSession(s.id);
+
+    // Resolve active session — fall back to the default session (id === school.id)
     const sessions = DB.getSessionsBySchool(s.id);
     let activeId = DB.getActiveSessionId(s.id);
     if (!activeId || !sessions.find((x) => x.id === activeId)) {
-      // No session selected — use school id as the data namespace (legacy)
+      // No saved preference or stale id — land on Default session
       activeId = s.id;
+      DB.setActiveSession(s.id, s.id);
     }
     DB.setSchool(activeId);
     localStorage.setItem("lastSchoolId", s.id);
@@ -176,9 +179,8 @@ export function App() {
             <Dashboard setPage={navigateTo} school={school} />
           )}
           {page === "classes" && <ClassesPage {...pageProps} />}
-          {page === "students" && <StudentsPage {...pageProps} />}
           {page === "staff" && <StaffPage {...pageProps} />}
-          {page === "fees" && <FeesPage {...pageProps} />}
+          {page === "fees" && <FeesPage {...pageProps} school={school} />}
           {page === "expenses" && <ExpensesPage {...pageProps} />}
           {page === "attendance" && (
             <AttendancePage tick={tick} refresh={refresh} toast={notify} />
