@@ -34,18 +34,47 @@ export function Dashboard({ setPage, school }) {
   const [draggingId, setDraggingId] = useState(null);
   const [showHint, setShowHint] = useState(false);
 
-  // Mutable refs — no stale closures inside native event listeners
-  const itemsRef      = useRef(items);
-  itemsRef.current    = items;
-
-  const draggingRef    = useRef(false);   // true once long-press confirmed
-  const dragIdxRef     = useRef(null);    // current index of dragged tile
+  const itemsRef       = useRef(items);
+  itemsRef.current     = items;
+  const draggingRef    = useRef(false);
+  const dragIdxRef     = useRef(null);
   const longPressTimer = useRef(null);
   const touchStartXY   = useRef({ x: 0, y: 0 });
   const hintTimer      = useRef(null);
-  const gridRef        = useRef(null);    // ref to the grid DOM node
+  const gridRef        = useRef(null);
 
-  // Re-load on school switch
+  // ── FLIP helpers ──────────────────────────────────────────────────────────
+  function snapshotRects() {
+    const rects = {};
+    if (!gridRef.current) return rects;
+    gridRef.current.querySelectorAll("[data-id]").forEach((el) => {
+      rects[el.dataset.id] = el.getBoundingClientRect();
+    });
+    return rects;
+  }
+
+  function playFlip(prevRects) {
+    if (!gridRef.current) return;
+    gridRef.current.querySelectorAll("[data-id]").forEach((el) => {
+      const prev = prevRects[el.dataset.id];
+      if (!prev) return;
+      const next = el.getBoundingClientRect();
+      const dx = prev.left - next.left;
+      const dy = prev.top  - next.top;
+      if (dx === 0 && dy === 0) return;
+      // Instantly jump to old position, then transition to new
+      el.style.transition = "none";
+      el.style.transform  = `translate(${dx}px,${dy}px)`;
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          el.style.transition = "transform 0.22s cubic-bezier(0.25,0.46,0.45,0.94)";
+          el.style.transform  = "translate(0,0)";
+        });
+      });
+    });
+  }
+  // ─────────────────────────────────────────────────────────────────────────
+
   useEffect(() => {
     setItems(getInitialItems());
     setDraggingId(null);
@@ -57,37 +86,30 @@ export function Dashboard({ setPage, school }) {
     DB.saveDashboardOrder(list.map((i) => i.id));
   }, []);
 
-  // ─── Native touchmove listener (passive:false so preventDefault works) ───
-  // We add it only after the long-press fires, remove it on touchend/cancel.
   const activeTouchMoveHandler = useRef(null);
 
   function addNativeTouchMove() {
-    if (activeTouchMoveHandler.current) return; // already added
-
+    if (activeTouchMoveHandler.current) return;
     const handler = (e) => {
       if (!draggingRef.current) return;
-      // NOW we can prevent scroll
       e.preventDefault();
-
       const touch = e.touches[0];
       const el    = document.elementFromPoint(touch.clientX, touch.clientY);
       const card  = el?.closest("[data-qi]");
       if (!card) return;
-
       const overIdx = parseInt(card.dataset.qi, 10);
       if (isNaN(overIdx) || overIdx === dragIdxRef.current) return;
 
+      const prevRects = snapshotRects();
       const next    = [...itemsRef.current];
       const [moved] = next.splice(dragIdxRef.current, 1);
       next.splice(overIdx, 0, moved);
       dragIdxRef.current = overIdx;
-      // Update state + ref together
-      itemsRef.current = next;
+      itemsRef.current   = next;
       setItems([...next]);
+      requestAnimationFrame(() => playFlip(prevRects));
     };
-
     activeTouchMoveHandler.current = handler;
-    // Must be on the scrollable container, NOT the grid, so we can intercept
     const scrollEl = gridRef.current?.closest(".page-content") || window;
     scrollEl.addEventListener("touchmove", handler, { passive: false });
   }
@@ -99,38 +121,28 @@ export function Dashboard({ setPage, school }) {
     activeTouchMoveHandler.current = null;
   }
 
-  // Clean up on unmount
   useEffect(() => () => {
     removeNativeTouchMove();
     clearTimeout(longPressTimer.current);
     clearTimeout(hintTimer.current);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ─── Touch handlers (attached via React — passive is fine here) ───────────
-
   function handleTouchStart(e, idx) {
     const touch = e.touches[0];
     touchStartXY.current = { x: touch.clientX, y: touch.clientY };
-
     longPressTimer.current = setTimeout(() => {
-      // Long-press confirmed — switch into drag mode
       draggingRef.current = true;
       dragIdxRef.current  = idx;
       setDraggingId(itemsRef.current[idx].id);
-
       if (navigator.vibrate) navigator.vibrate(20);
-
       setShowHint(true);
       clearTimeout(hintTimer.current);
       hintTimer.current = setTimeout(() => setShowHint(false), 1800);
-
-      // Now register the passive:false native listener to block scroll
       addNativeTouchMove();
     }, LONG_PRESS_MS);
   }
 
   function handleTouchMove_React(e) {
-    // Cancel long-press if finger moves too much before it fires
     if (!draggingRef.current && longPressTimer.current) {
       const touch = e.touches[0];
       const dx = Math.abs(touch.clientX - touchStartXY.current.x);
@@ -140,24 +152,17 @@ export function Dashboard({ setPage, school }) {
         longPressTimer.current = null;
       }
     }
-    // Actual drag logic is handled by the native listener above
   }
 
   function handleTouchEnd() {
     clearTimeout(longPressTimer.current);
     longPressTimer.current = null;
-
-    if (draggingRef.current) {
-      persist(itemsRef.current);
-    }
-
+    if (draggingRef.current) persist(itemsRef.current);
     draggingRef.current = false;
     dragIdxRef.current  = null;
     setDraggingId(null);
     removeNativeTouchMove();
   }
-
-  // ─── Mouse long-press (desktop) ──────────────────────────────────────────
 
   function handleMouseDown(e, idx) {
     touchStartXY.current = { x: e.clientX, y: e.clientY };
@@ -184,12 +189,14 @@ export function Dashboard({ setPage, school }) {
 
   function handleMouseEnter(idx) {
     if (!draggingRef.current || dragIdxRef.current === idx) return;
+    const prevRects = snapshotRects();
     const next    = [...itemsRef.current];
     const [moved] = next.splice(dragIdxRef.current, 1);
     next.splice(idx, 0, moved);
-    dragIdxRef.current   = idx;
-    itemsRef.current     = next;
+    dragIdxRef.current = idx;
+    itemsRef.current   = next;
     setItems([...next]);
+    requestAnimationFrame(() => playFlip(prevRects));
   }
 
   function handleMouseUp() {
@@ -202,10 +209,7 @@ export function Dashboard({ setPage, school }) {
   }
 
   function handleClick(id) {
-    // Suppress navigation if we just finished a drag
-    if (!draggingRef.current && draggingId === null) {
-      setPage(id);
-    }
+    if (!draggingRef.current && draggingId === null) setPage(id);
   }
 
   return (
@@ -234,7 +238,6 @@ export function Dashboard({ setPage, school }) {
         </span>
       </div>
 
-      {/* Transient "drag active" banner */}
       <div className={`arrange-hint-banner${showHint ? " visible" : ""}`}>
         Drag to rearrange • Release to save
       </div>
@@ -255,6 +258,7 @@ export function Dashboard({ setPage, school }) {
             <button
               key={id}
               data-qi={idx}
+              data-id={id}
               className={`qa-btn${isLifted ? " qa-btn-lifted" : ""}`}
               onTouchStart={(e) => handleTouchStart(e, idx)}
               onMouseDown={(e) => handleMouseDown(e, idx)}

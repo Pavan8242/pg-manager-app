@@ -1,58 +1,80 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 
 /**
- * useSwipeTabs — horizontal swipe to switch between tabs/items.
- *
- * @param {string[]} tabs       — ordered list of tab IDs
- * @param {string}   activeTab  — current active tab ID
- * @param {Function} setTab     — setter function for the active tab
- * @param {number}   [threshold=50] — min px to count as a swipe
- *
- * Returns { handlers } — spread onto the swipeable container div.
- *
- * Cancels if vertical movement exceeds horizontal (prevents scroll hijack).
+ * useSwipeTabs — horizontal swipe with live drag-follow + true slide transition.
+ * The container clips overflow so content slides in from the side, not from center.
  */
 export function useSwipeTabs(tabs, activeTab, setTab, threshold = 50) {
-  const startX  = useRef(0);
-  const startY  = useRef(0);
-  const moved   = useRef(false);
+  const startX    = useRef(0);
+  const startY    = useRef(0);
+  const direction = useRef(null);
+  const [drag, setDrag]         = useState(0);
+  const [slideDir, setSlideDir] = useState(null); // "left" | "right"
 
   function onTouchStart(e) {
-    startX.current = e.touches[0].clientX;
-    startY.current = e.touches[0].clientY;
-    moved.current  = false;
+    startX.current    = e.touches[0].clientX;
+    startY.current    = e.touches[0].clientY;
+    direction.current = null;
+    setDrag(0);
   }
 
   function onTouchMove(e) {
-    const dx = Math.abs(e.touches[0].clientX - startX.current);
-    const dy = Math.abs(e.touches[0].clientY - startY.current);
-    // Only mark as horizontal swipe if horizontal > vertical
-    if (dx > dy && dx > 10) moved.current = true;
+    const dx = e.touches[0].clientX - startX.current;
+    const dy = e.touches[0].clientY - startY.current;
+
+    if (!direction.current) {
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6)
+        direction.current = Math.abs(dx) > Math.abs(dy) ? "h" : "v";
+      return;
+    }
+    if (direction.current !== "h") return;
+
+    const idx = tabs.indexOf(activeTab);
+    if ((dx > 0 && idx === 0) || (dx < 0 && idx === tabs.length - 1))
+      setDrag(dx * 0.18);
+    else
+      setDrag(dx);
   }
 
   function onTouchEnd(e) {
-    if (!moved.current) return;
-    const dx = e.changedTouches[0].clientX - startX.current;
-    if (Math.abs(dx) < threshold) return;
-
+    if (direction.current !== "h") { setDrag(0); return; }
+    const dx  = e.changedTouches[0].clientX - startX.current;
     const idx = tabs.indexOf(activeTab);
-    if (idx === -1) return;
+    direction.current = null;
+    setDrag(0);
 
-    if (dx < 0 && idx < tabs.length - 1) {
-      // swipe left → next tab
+    if (dx < -threshold && idx < tabs.length - 1) {
+      setSlideDir("left");
       setTab(tabs[idx + 1]);
-    } else if (dx > 0 && idx > 0) {
-      // swipe right → previous tab
+    } else if (dx > threshold && idx > 0) {
+      setSlideDir("right");
       setTab(tabs[idx - 1]);
     }
-    moved.current = false;
   }
 
+  const isDragging = direction.current === "h" && drag !== 0;
+
+  // Container: always clip so the incoming slide doesn't bleed outside
+  const containerStyle = {
+    minHeight: "100vh",
+    overflow: "hidden",
+    transform: drag !== 0 ? `translateX(${drag}px)` : undefined,
+    transition: isDragging ? "none" : drag === 0 ? "transform 0.22s cubic-bezier(0.25,0.46,0.45,0.94)" : undefined,
+    willChange: "transform",
+  };
+
+  // contentKey changes on every tab switch → React remounts the div → animation fires
+  const contentKey = activeTab + (slideDir || "");
+
+  const contentStyle = slideDir ? {
+    animation: `swipeTab-${slideDir} 0.3s cubic-bezier(0.25,0.46,0.45,0.94) forwards`,
+    willChange: "transform",
+  } : undefined;
+
   return {
-    handlers: {
-      onTouchStart,
-      onTouchMove,
-      onTouchEnd,
-    },
+    handlers: { onTouchStart, onTouchMove, onTouchEnd },
+    containerStyle,
+    contentStyle,
+    contentKey,
   };
 }

@@ -520,7 +520,7 @@ export function ReportsPage({ tick, toast, school }) {
   const [resExam,  setResExam]    = useState("");
   const classes = DB.getClasses();
 
-  const { handlers } = useSwipeTabs(REPORT_TABS, tab, setTab);
+  const { handlers, containerStyle, contentStyle, contentKey } = useSwipeTabs(REPORT_TABS, tab, setTab);
   const tabIdx = REPORT_TABS.indexOf(tab);
 
   return (
@@ -543,14 +543,16 @@ export function ReportsPage({ tick, toast, school }) {
         {tabIdx < REPORT_TABS.length - 1 && <span>{REPORT_TABS[tabIdx + 1].charAt(0).toUpperCase() + REPORT_TABS[tabIdx + 1].slice(1)} ›</span>}
       </div>
 
-      <div {...handlers}>
-        {tab === "students"   && <StudentsReport   classes={classes} classId={studentClass} setClassId={setStudentClass} school={school} />}
-        {tab === "staff"      && <StaffReport      school={school} />}
-        {tab === "fees"       && <FeesReport       from={feeFrom} to={feeTo} setFrom={setFeeFrom} setTo={setFeeTo} school={school} />}
-        {tab === "expenses"   && <ExpensesReport   month={expMonth} setMonth={setExpMonth} school={school} />}
-        {tab === "pending"    && <PendingReport    school={school} />}
-        {tab === "attendance" && <AttendanceReport classes={classes} classId={attClass} setClassId={setAttClass} month={attMonth} setMonth={setAttMonth} school={school} />}
-        {tab === "results"    && <ResultsReport    classes={classes} classId={resClass} setClassId={setResClass} examId={resExam} setExamId={setResExam} school={school} />}
+      <div {...handlers} style={containerStyle}>
+        <div key={contentKey} style={contentStyle}>
+          {tab === "students"   && <StudentsReport   classes={classes} classId={studentClass} setClassId={setStudentClass} school={school} />}
+          {tab === "staff"      && <StaffReport      school={school} />}
+          {tab === "fees"       && <FeesReport       from={feeFrom} to={feeTo} setFrom={setFeeFrom} setTo={setFeeTo} school={school} />}
+          {tab === "expenses"   && <ExpensesReport   month={expMonth} setMonth={setExpMonth} school={school} />}
+          {tab === "pending"    && <PendingReport    school={school} />}
+          {tab === "attendance" && <AttendanceReport classes={classes} classId={attClass} setClassId={setAttClass} month={attMonth} setMonth={setAttMonth} school={school} />}
+          {tab === "results"    && <ResultsReport    classes={classes} classId={resClass} setClassId={setResClass} examId={resExam} setExamId={setResExam} school={school} />}
+        </div>
       </div>
     </>
   );

@@ -282,7 +282,7 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm, school }
   const classIdx = classIds.indexOf(classId);
 
   // Swipe between classes
-  const { handlers: swipeHandlers } = useSwipeTabs(classIds, classId, setSelectedClassId);
+  const { handlers: swipeHandlers, containerStyle: swipeContainerStyle, contentStyle: swipeContentStyle, contentKey: swipeContentKey } = useSwipeTabs(classIds, classId, setSelectedClassId);
 
   const students = useMemo(
     () => (classId ? DB.getStudentsByClass(classId) : []),
@@ -388,7 +388,8 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm, school }
 
       {/* Student list for selected class */}
       {hasClasses && hasStudents && classId && (
-        <div {...swipeHandlers}>
+        <div {...swipeHandlers} style={swipeContainerStyle}>
+          <div key={swipeContentKey} style={swipeContentStyle}>
           {students.length === 0 ? (
             <Empty
               title="No students in this class"
@@ -405,6 +406,7 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm, school }
               />
             ))
           )}
+          </div>
         </div>
       )}
 

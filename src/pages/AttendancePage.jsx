@@ -781,7 +781,7 @@ export function AttendancePage({ tick, refresh, toast }) {
   const classes   = useMemo(() => DB.getClasses(),  [tick]);
   const staffList = useMemo(() => DB.getStaff(),    [tick]);
   const [tab, setTab] = useState("students");
-  const { handlers } = useSwipeTabs(ATT_TABS, tab, setTab);
+  const { handlers, containerStyle, contentStyle, contentKey } = useSwipeTabs(ATT_TABS, tab, setTab);
 
   return (
     <>
@@ -798,13 +798,15 @@ export function AttendancePage({ tick, refresh, toast }) {
         {tab !== ATT_TABS[ATT_TABS.length - 1] && <span>{ATT_TABS[ATT_TABS.indexOf(tab) + 1]} ›</span>}
       </div>
 
-      <div {...handlers}>
-        {tab === "students" && (
-          <StudentsAttendanceTab tick={tick} refresh={refresh} toast={toast} classes={classes} />
-        )}
-        {tab === "staff" && (
-          <StaffAttendanceTab tick={tick} refresh={refresh} toast={toast} staffList={staffList} />
-        )}
+      <div {...handlers} style={containerStyle}>
+        <div key={contentKey} style={contentStyle}>
+          {tab === "students" && (
+            <StudentsAttendanceTab tick={tick} refresh={refresh} toast={toast} classes={classes} />
+          )}
+          {tab === "staff" && (
+            <StaffAttendanceTab tick={tick} refresh={refresh} toast={toast} staffList={staffList} />
+          )}
+        </div>
       </div>
     </>
   );
