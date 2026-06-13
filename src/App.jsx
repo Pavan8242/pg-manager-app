@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from "react";
 import { App as CapApp } from "@capacitor/app";
 import { DB } from "./db.js";
+import { checkLicense, ensureInstallDate } from "./utils/license.js";
+import { runAutoBackup } from "./utils/autoBackup.js";
 
 import { AuthScreen } from "./components/Auth.jsx";
+import { ActivationPage } from "./pages/ActivationPage.jsx";
 import { Topbar } from "./components/Topbar.jsx";
 import { SideDrawer } from "./components/SideDrawer.jsx";
 import { Dashboard } from "./components/Dashboard.jsx";
@@ -31,6 +34,10 @@ export function App() {
   const [confirm, setConfirm] = useState(null);
   const [activeSession, setActiveSessionState] = useState(null);
 
+  // "checking" → initial check, "invalid" → show activation, "ok" → normal flow
+  const [licenseStatus, setLicenseStatus] = useState("checking");
+  const [licenseReason, setLicenseReason] = useState("");
+
   const refresh = () => setTick((v) => v + 1);
   const notify = (msg) => {
     setToast(msg);
@@ -38,6 +45,23 @@ export function App() {
   };
   const askConfirm = (title, message, onConfirm) =>
     setConfirm({ title, message, onConfirm });
+
+  // ── License check on launch ───────────────────────────────────────────
+  useEffect(() => {
+    ensureInstallDate(); // record install date on very first launch
+    const result = checkLicense();
+    // Block access only when trial is over OR license expired/invalid
+    if (
+      result.status === "trial_expired" ||
+      result.status === "expired"       ||
+      result.status === "invalid"
+    ) {
+      setLicenseReason(result.status);
+      setLicenseStatus("invalid");
+    } else {
+      setLicenseStatus("ok");
+    }
+  }, []);
 
   // Smooth page navigation
   function navigateTo(p) {
@@ -114,7 +138,6 @@ export function App() {
     const sessions = DB.getSessionsBySchool(s.id);
     let activeId = DB.getActiveSessionId(s.id);
     if (!activeId || !sessions.find((x) => x.id === activeId)) {
-      // No saved preference or stale id — land on Default session
       activeId = s.id;
       DB.setActiveSession(s.id, s.id);
     }
@@ -124,6 +147,9 @@ export function App() {
     setActiveSessionState(activeId);
     navigateTo("dashboard");
     refresh();
+
+    // Run auto-backup silently after login (once per day)
+    setTimeout(() => runAutoBackup(), 3000);
   }
 
   function updateSchool(data) {
@@ -141,6 +167,14 @@ export function App() {
     setSheet(null);
   }
 
+  // ── Gate: show activation screen if license invalid ──────────────────
+  if (licenseStatus === "checking") {
+    return null; // brief flicker guard — resolves in <1ms
+  }
+  if (licenseStatus === "invalid") {
+    return <ActivationPage onSuccess={() => setLicenseStatus("ok")} reason={licenseReason} />;
+  }
+
   if (!school) {
     return (
       <AuthScreen
@@ -152,9 +186,7 @@ export function App() {
     );
   }
 
-  const sessions = DB.getSessionsBySchool(school.id);
-
-  const pageProps = {
+  const sessions = DB.getSessionsBySchool(school.id);  const pageProps = {
     tick,
     refresh,
     toast: notify,
@@ -176,7 +208,7 @@ export function App() {
       <main className="page-content">
         <div key={page} className="page-slide">
           {page === "dashboard" && (
-            <Dashboard setPage={navigateTo} school={school} />
+            <Dashboard setPage={navigateTo} school={school} licenseStatus={checkLicense()} />
           )}
           {page === "classes" && <ClassesPage {...pageProps} />}
           {page === "staff" && <StaffPage {...pageProps} />}

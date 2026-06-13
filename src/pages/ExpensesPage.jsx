@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { DB } from "../db.js";
 import { money } from "../utils.js";
-import { EXPENSE_CATEGORIES } from "../constants.js";
+import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "../constants.js";
 import {
   Section,
   Empty,
@@ -11,50 +11,21 @@ import {
   StatCard,
 } from "../components/UI.jsx";
 
-function BudgetList({ entries }) {
-  const budgets = DB.getExpenses().filter((i) => i.type === "budget");
-  if (!budgets.length) {
-    return (
-      <div className="text-sm text-muted" style={{ marginBottom: 12 }}>
-        Set category budgets to track monthly spending.
-      </div>
-    );
-  }
-  return budgets.map((budget) => {
-    const spent = entries
-      .filter((i) => i.type === "expense" && i.category === budget.category)
-      .reduce((s, i) => s + Number(i.amount || 0), 0);
-    const limit = Number(budget.amount || 0);
-    const pct =
-      limit > 0 ? Math.min(100, Math.round((spent / limit) * 100)) : 0;
-    return (
-      <div key={budget.id} className="card card-flat">
-        <div className="flex-between mb-8">
-          <div className="font-bold text-sm">{budget.category}</div>
-          <div className="text-sm text-muted">
-            {money(spent)} / {money(limit)}
-          </div>
-        </div>
-        <div className="progress-track">
-          <div
-            className={`progress-fill ${spent > limit ? "red" : "green"}`}
-            style={{ width: `${pct}%` }}
-          />
-        </div>
-      </div>
-    );
-  });
-}
-
 export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
   const [month, setMonth] = useState(DB.thisMonth());
   const [category, setCategory] = useState("");
+
+  const allCategories = useMemo(
+    () => [...new Set([...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES])].sort(),
+    [],
+  );
 
   const rows = useMemo(
     () =>
       DB.getExpenses()
         .filter(
           (i) =>
+            i.type !== "budget" &&
             (!month || i.date.startsWith(month)) &&
             (!category || i.category === category),
         )
@@ -62,11 +33,10 @@ export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
     [tick, month, category],
   );
 
-  const entries = rows.filter((i) => i.type !== "budget");
-  const income = entries
+  const income = rows
     .filter((i) => i.type === "income")
     .reduce((s, i) => s + Number(i.amount || 0), 0);
-  const expense = entries
+  const expense = rows
     .filter((i) => i.type === "expense")
     .reduce((s, i) => s + Number(i.amount || 0), 0);
 
@@ -93,7 +63,7 @@ export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
         />
       </div>
 
-      {/* ── Centered Income / Expense / Budget toggle buttons ── */}
+      {/* ── Income / Expense buttons ── */}
       <div className="exp-toggle-row">
         <button
           className="exp-toggle-btn income"
@@ -109,13 +79,6 @@ export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
           <span className="exp-toggle-icon">－</span>
           Expense
         </button>
-        <button
-          className="exp-toggle-btn budget"
-          onClick={() => openSheet({ type: "expense", entryType: "budget" })}
-        >
-          <span className="exp-toggle-icon">🎯</span>
-          Budget
-        </button>
       </div>
 
       {/* Filters */}
@@ -127,25 +90,21 @@ export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
             onChange={setCategory}
             options={[
               { value: "", label: "All Categories" },
-              ...EXPENSE_CATEGORIES.map((v) => ({ value: v, label: v })),
+              ...allCategories.map((v) => ({ value: v, label: v })),
             ]}
           />
         </Field>
       </div>
 
-      {/* Budgets section */}
-      <Section title="Budgets" />
-      <BudgetList entries={entries} />
-
       {/* Entry list */}
-      {!entries.length ? (
+      {!rows.length ? (
         <Empty
           title="No entries this month"
           sub="Use the buttons above to add income or expenses"
           icon="M12 1v22M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"
         />
       ) : (
-        entries.map((item) => (
+        rows.map((item) => (
           <div key={item.id} className="card fade-in">
             <div className="flex-between mb-8">
               <div>
@@ -163,7 +122,7 @@ export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
             </div>
             {item.vendor && (
               <div className="text-sm text-muted mb-8">
-                Party: {item.vendor}
+                {item.type === "income" ? "Source" : "Party"}: {item.vendor}
               </div>
             )}
             <div className="flex-between">
@@ -172,7 +131,7 @@ export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
               </span>
               <div className="flex gap-8">
                 <button
-                  className="btn btn-ghost  btn-xs"
+                  className="btn btn-ghost btn-xs"
                   onClick={() => openSheet({ type: "expense", item })}
                 >
                   Edit

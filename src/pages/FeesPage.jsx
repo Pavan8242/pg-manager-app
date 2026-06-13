@@ -13,8 +13,10 @@ import { useSwipeTabs } from "../hooks/useSwipeTabs.js";
 function StudentFeeRow({ student, classId, onSelect }) {
   const fees = DB.getFeesByStudent(student.id);
   const structure = DB.getFeeStructureByClass(classId);
+  const concessions = DB.getConcessionsByStudent(student.id);
 
-  const totalOwed = structure.reduce((s, item) => s + Number(item.amount || 0), 0);
+  const totalDiscount = concessions.reduce((s, c) => s + Number(c.amount || 0), 0);
+  const totalOwed = Math.max(0, structure.reduce((s, item) => s + Number(item.amount || 0), 0) - totalDiscount);
   const totalPaid = fees.reduce((s, f) => s + Number(f.paidAmount || 0), 0);
   const pending = Math.max(0, totalOwed - totalPaid);
   const advance = Math.max(0, totalPaid - totalOwed);
@@ -71,11 +73,14 @@ function StudentFeeRow({ student, classId, onSelect }) {
 }
 
 /* ── FEE BREAKUP SHEET (inline modal inside page) ── */
-function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, refresh, toast, school }) {
+function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, refresh, toast, school, openSheet }) {
   const fees = DB.getFeesByStudent(student.id);
   const structure = DB.getFeeStructureByClass(classId);
+  const concessions = DB.getConcessionsByStudent(student.id);
 
-  const totalOwed = structure.reduce((s, item) => s + Number(item.amount || 0), 0);
+  const totalDiscount = concessions.reduce((s, c) => s + Number(c.amount || 0), 0);
+  const grossOwed = structure.reduce((s, item) => s + Number(item.amount || 0), 0);
+  const totalOwed = Math.max(0, grossOwed - totalDiscount);
   const totalPaid = fees.reduce((s, f) => s + Number(f.paidAmount || 0), 0);
   const pending = Math.max(0, totalOwed - totalPaid);
   const advance = Math.max(0, totalPaid - totalOwed);
@@ -88,6 +93,14 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
     });
   }
 
+  function deleteConcessionRecord(id) {
+    askConfirm("Delete Concession", "Remove this concession/discount?", () => {
+      DB.deleteConcession(id);
+      toast("Concession removed");
+      refresh();
+    });
+  }
+
   function printReceipt(fee) {
     const cls = DB.getClassById(student.classId);
     printPage({
@@ -96,34 +109,34 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
       title: "Fee Receipt",
       subtitle: cls?.displayName,
       bodyHtml: `
-        <div style="border:2px solid #1565c0;border-radius:12px;padding:18px;max-width:480px;margin:0 auto;">
-          <div style="display:flex;justify-content:space-between;margin-bottom:14px;font-size:12px;color:#555;">
-            <span><b>Receipt #:</b> ${fee.receiptNo || "—"}</span>
-            <span><b>Date:</b> ${DB.fmtDate(fee.date)}</span>
+        <div class="receipt-box">
+          <div class="receipt-meta">
+            <div class="receipt-meta-l"><b>Receipt #:</b> ${fee.receiptNo || "—"}</div>
+            <div class="receipt-meta-r"><b>Date:</b> ${DB.fmtDate(fee.date)}</div>
           </div>
-          <table style="width:100%;border-collapse:collapse;margin-bottom:14px;">
-            <tr><td style="padding:6px 0;color:#555;width:120px;">Student</td><td style="padding:6px 0;font-weight:700;">${student.name}</td></tr>
-            <tr><td style="padding:6px 0;color:#555;">Class</td><td style="padding:6px 0;font-weight:700;">${cls?.displayName || "—"}</td></tr>
-            <tr><td style="padding:6px 0;color:#555;">Roll No.</td><td style="padding:6px 0;font-weight:700;">${student.rollNo || "—"}</td></tr>
-            <tr><td style="padding:6px 0;color:#555;">Parent</td><td style="padding:6px 0;font-weight:700;">${student.fatherName || student.motherName || student.guardianName || "—"}</td></tr>
+          <table class="receipt-detail">
+            <tr><td>Student</td><td style="font-weight:700;">${student.name}</td></tr>
+            <tr><td>Class</td><td style="font-weight:700;">${cls?.displayName || "—"}</td></tr>
+            <tr><td>Roll No.</td><td style="font-weight:700;">${student.rollNo || "—"}</td></tr>
+            <tr><td>Parent</td><td style="font-weight:700;">${student.fatherName || student.motherName || student.guardianName || "—"}</td></tr>
           </table>
-          <div style="background:#f0f4ff;border-radius:8px;padding:12px;margin-bottom:14px;">
-            <div style="display:flex;justify-content:space-between;margin-bottom:6px;">
-              <span style="font-weight:600;">${fee.label || fee.feeType}</span>
-              <span style="font-size:11px;color:#555;">${fee.paymentMode || ""}</span>
+          <div class="receipt-amount-box">
+            <div style="display:table;width:100%;margin-bottom:6px;">
+              <div style="display:table-cell;font-weight:600;">${fee.label || fee.feeType}</div>
+              <div style="display:table-cell;text-align:right;font-size:11px;color:#555;">${fee.paymentMode || ""}</div>
             </div>
-            <div style="display:flex;justify-content:space-between;font-size:13px;color:#555;">
-              <span>Amount Paid</span>
-              <span style="font-size:20px;font-weight:800;color:#1565c0;">${money(fee.paidAmount)}</span>
+            <div style="display:table;width:100%;">
+              <div style="display:table-cell;font-size:13px;color:#555;vertical-align:middle;">Amount Paid</div>
+              <div style="display:table-cell;text-align:right;font-size:22px;font-weight:800;color:#1565c0;">${money(fee.paidAmount)}</div>
             </div>
             ${Number(fee.paidAmount) < Number(fee.totalAmount)
               ? `<div style="font-size:11px;color:#e65100;margin-top:4px;">Balance due: ${money(Number(fee.totalAmount) - Number(fee.paidAmount))}</div>`
-              : `<div style="font-size:11px;color:#2e7d32;margin-top:4px;">✓ Fully paid</div>`
+              : `<div style="font-size:11px;color:#2e7d32;margin-top:4px;">&#10003; Fully paid</div>`
             }
           </div>
-          <div style="border-top:1px dashed #ccc;padding-top:12px;display:flex;justify-content:space-between;font-size:11px;color:#888;">
-            <span>Authorised Signature: _________________</span>
-            <span>Seal</span>
+          <div class="receipt-footer">
+            <div class="receipt-footer-l">Authorised Signature: _________________</div>
+            <div class="receipt-footer-r">Seal</div>
           </div>
         </div>`,
     });
@@ -165,6 +178,22 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
             <StatCard label="Pending" value={money(pending)} cls={pending > 0 ? "orange" : ""} />
           )}
         </div>
+        {totalDiscount > 0 && (
+          <div
+            className="prereq-banner"
+            style={{
+              background: "var(--success-light)",
+              border: "1px solid rgba(46,125,50,0.2)",
+              marginBottom: 12,
+            }}
+          >
+            <div style={{ flex: 1 }}>
+              <div className="prereq-text" style={{ color: "var(--success)" }}>
+                {money(totalDiscount)} concession/discount applied — net fee: {money(totalOwed)}
+              </div>
+            </div>
+          </div>
+        )}
         {advance > 0 && (
           <div
             className="prereq-banner"
@@ -212,6 +241,70 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
                 </div>
               );
             })}
+            {totalDiscount > 0 && (
+              <div className="flex-between" style={{ padding: "5px 0", borderTop: "1px solid var(--border)", marginTop: 4 }}>
+                <span className="text-sm font-bold">Gross Total</span>
+                <span className="text-sm font-bold">{money(grossOwed)}</span>
+              </div>
+            )}
+            {totalDiscount > 0 && (
+              <div className="flex-between" style={{ padding: "4px 0" }}>
+                <span className="text-sm" style={{ color: "var(--success)" }}>Concession / Discount</span>
+                <span className="text-sm" style={{ color: "var(--success)", fontWeight: 600 }}>− {money(totalDiscount)}</span>
+              </div>
+            )}
+            {totalDiscount > 0 && (
+              <div className="flex-between" style={{ padding: "4px 0", borderTop: "1px solid var(--border)" }}>
+                <span className="text-sm font-bold">Net Payable</span>
+                <span className="text-sm font-bold" style={{ color: "var(--primary)" }}>{money(totalOwed)}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Concessions section */}
+        <div className="flex-between mb-8">
+          <div className="font-bold text-sm">Concessions / Discounts</div>
+          <button
+            className="btn btn-outline btn-xs"
+            onClick={() => openSheet({ type: "concession", prefill: { studentId: student.id, studentName: student.name } })}
+          >
+            + Add
+          </button>
+        </div>
+        {concessions.length === 0 ? (
+          <div className="text-muted text-sm" style={{ padding: "4px 0", marginBottom: 12 }}>
+            No concessions applied.
+          </div>
+        ) : (
+          <div style={{ marginBottom: 12 }}>
+            {concessions.map((c) => (
+              <div key={c.id} className="card" style={{ marginBottom: 8 }}>
+                <div className="flex-between mb-8">
+                  <div>
+                    <div className="font-bold text-sm">{c.label}</div>
+                    {c.note && <div className="text-xs text-muted">{c.note}</div>}
+                  </div>
+                  <span className="badge badge-green">− {money(c.amount)}</span>
+                </div>
+                <div className="flex gap-8">
+                  <button
+                    className="btn btn-outline btn-xs"
+                    style={{ flex: 1 }}
+                    onClick={() => openSheet({ type: "concession", item: c, prefill: { studentId: student.id, studentName: student.name } })}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    className="btn btn-danger btn-xs"
+                    style={{ flex: 1 }}
+                    onClick={() => deleteConcessionRecord(c.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
@@ -299,7 +392,9 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm, school }
   const totalOwedAll = useMemo(() => {
     return DB.getStudents().reduce((sum, s) => {
       const struct = DB.getFeeStructureByClass(s.classId);
-      return sum + struct.reduce((ss, item) => ss + Number(item.amount || 0), 0);
+      const discount = DB.getConcessionsByStudent(s.id).reduce((d, c) => d + Number(c.amount || 0), 0);
+      const gross = struct.reduce((ss, item) => ss + Number(item.amount || 0), 0);
+      return sum + Math.max(0, gross - discount);
     }, 0);
   }, [tick]);
   const pending = Math.max(0, totalOwedAll - paid);
@@ -433,6 +528,7 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm, school }
           askConfirm={askConfirm}
           refresh={refresh}
           toast={toast}
+          openSheet={openSheet}
         />
       )}
     </>

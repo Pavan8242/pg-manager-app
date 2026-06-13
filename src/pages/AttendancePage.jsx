@@ -200,8 +200,9 @@ function StudentAttCalendar({ student, classId, onBack }) {
     });
     // overlay holidays
     holidays.forEach((h) => {
-      if (h.date.startsWith(month)) {
-        const d = parseInt(h.date.split("-")[2], 10);
+      const hDate = h.startDate || h.date || "";
+      if (hDate.startsWith(month)) {
+        const d = parseInt(hDate.split("-")[2], 10);
         if (!map[d]) map[d] = {};
         map[d].holiday = h.name;
       }
@@ -357,17 +358,17 @@ function StudentAttCalendar({ student, classId, onBack }) {
       </div>
 
       {/* Holiday list for the month */}
-      {holidays.filter((h) => h.date.startsWith(month)).length > 0 && (
+      {holidays.filter((h) => (h.startDate || h.date || "").startsWith(month)).length > 0 && (
         <div style={{ marginTop: 4 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-2)", textTransform: "uppercase", letterSpacing: "0.4px", marginBottom: 6 }}>
             Holidays this month
           </div>
-          {holidays.filter((h) => h.date.startsWith(month)).map((h) => (
+          {holidays.filter((h) => (h.startDate || h.date || "").startsWith(month)).map((h) => (
             <div key={h.id} className="card card-flat" style={{ padding: "8px 12px", marginBottom: 6, display: "flex", alignItems: "center", gap: 10 }}>
               <span style={{ fontSize: 18 }}>🗓️</span>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 13 }}>{h.name}</div>
-                <div style={{ fontSize: 11, color: "var(--text-2)" }}>{DB.fmtDate(h.date)} · {h.type}</div>
+                <div style={{ fontSize: 11, color: "var(--text-2)" }}>{DB.fmtDate(h.startDate || h.date)} · {h.type}</div>
               </div>
             </div>
           ))}
@@ -404,8 +405,9 @@ function StaffAttCalendar({ staff, onBack }) {
         if (r) map[d] = { status: r.status };
       });
     holidays.forEach((h) => {
-      if (h.date.startsWith(month)) {
-        const d = parseInt(h.date.split("-")[2], 10);
+      const hDate = h.startDate || h.date || "";
+      if (hDate.startsWith(month)) {
+        const d = parseInt(hDate.split("-")[2], 10);
         if (!map[d]) map[d] = {};
         map[d].holiday = h.name;
       }
@@ -523,15 +525,15 @@ function StaffAttCalendar({ staff, onBack }) {
         </div>
       </div>
 
-      {holidays.filter((h) => h.date.startsWith(month)).length > 0 && (
+      {holidays.filter((h) => (h.startDate || h.date || "").startsWith(month)).length > 0 && (
         <div style={{ marginTop: 4 }}>
           <div style={{ fontSize: 12, fontWeight: 700, color: "var(--text-2)", textTransform: "uppercase", letterSpacing: "0.4px", marginBottom: 6 }}>Holidays this month</div>
-          {holidays.filter((h) => h.date.startsWith(month)).map((h) => (
+          {holidays.filter((h) => (h.startDate || h.date || "").startsWith(month)).map((h) => (
             <div key={h.id} className="card card-flat" style={{ padding: "8px 12px", marginBottom: 6, display: "flex", alignItems: "center", gap: 10 }}>
               <span style={{ fontSize: 18 }}>🗓️</span>
               <div>
                 <div style={{ fontWeight: 600, fontSize: 13 }}>{h.name}</div>
-                <div style={{ fontSize: 11, color: "var(--text-2)" }}>{DB.fmtDate(h.date)} · {h.type}</div>
+                <div style={{ fontSize: 11, color: "var(--text-2)" }}>{DB.fmtDate(h.startDate || h.date)} · {h.type}</div>
               </div>
             </div>
           ))}
@@ -558,15 +560,22 @@ function fmtDateDisplay(d) {
    Step 1 — pick class, date → mark all students
    Tap a student row → step 2: personal calendar
 ───────────────────────────────────────────── */
-function StudentsAttendanceTab({ tick, refresh, toast, classes }) {
+function StudentsAttendanceTab({ tick, refresh, toast, classes, onClassOpenChange }) {
   const [classId, setClassId]   = useState("");
   const [date, setDate]         = useState(DB.today());
   const [stuStatus, setStuStatus] = useState({});
   const [focusStudent, setFocusStudent] = useState(null); // student object
 
-  // swipe between classes
+  // Notify parent when a class opens/closes so outer swipe is blocked
+  function selectClass(id) {
+    setClassId(id);
+    onClassOpenChange?.(!!id);
+  }
+
+  // swipe between classes (only active when a class is selected)
   const touchStartX = useRef(0);
-  const swiping     = useRef(false);
+  const touchStartY = useRef(0);
+  const swipeDir    = useRef(null);
   const classIdx    = classes.findIndex((c) => c.id === classId);
 
   const students = useMemo(() => (classId ? DB.getStudentsByClass(classId) : []), [classId, tick]);
@@ -589,17 +598,26 @@ function StudentsAttendanceTab({ tick, refresh, toast, classes }) {
 
   function switchClass(delta) {
     const next = classIdx + delta;
-    if (next >= 0 && next < classes.length) setClassId(classes[next].id);
+    if (next >= 0 && next < classes.length) selectClass(classes[next].id);
   }
 
-  function onTouchStart(e) { touchStartX.current = e.touches[0].clientX; swiping.current = false; }
-  function onTouchMove(e)  { if (Math.abs(e.touches[0].clientX - touchStartX.current) > 10) swiping.current = true; }
-  function onTouchEnd(e)   {
-    if (!swiping.current || !classId) return;
+  function onTouchStart(e) {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+    swipeDir.current = null;
+  }
+  function onTouchMove(e) {
+    if (swipeDir.current) return;
+    const dx = Math.abs(e.touches[0].clientX - touchStartX.current);
+    const dy = Math.abs(e.touches[0].clientY - touchStartY.current);
+    if (dx > 6 || dy > 6) swipeDir.current = dx > dy ? "h" : "v";
+  }
+  function onTouchEnd(e) {
+    // Only switch classes when a class is open; ignore if no class selected
+    if (swipeDir.current !== "h" || !classId) return;
     const dx = e.changedTouches[0].clientX - touchStartX.current;
-    if (Math.abs(dx) < 40) return;
+    if (Math.abs(dx) < 50) return;
     dx < 0 ? switchClass(1) : switchClass(-1);
-    swiping.current = false;
   }
 
   // If focusStudent is set → show personal calendar
@@ -624,7 +642,7 @@ function StudentsAttendanceTab({ tick, refresh, toast, classes }) {
             <Field label="Class">
               <Select
                 value={classId}
-                onChange={(v) => setClassId(v)}
+                onChange={(v) => selectClass(v)}
                 options={optionList(classes, "-- Select Class --")}
               />
             </Field>
@@ -636,7 +654,7 @@ function StudentsAttendanceTab({ tick, refresh, toast, classes }) {
                   <button
                     key={cls.id}
                     className={`class-tab-pill${classId === cls.id ? " active" : ""}`}
-                    onClick={() => setClassId(cls.id)}
+                    onClick={() => selectClass(cls.id)}
                   >
                     {cls.displayName}
                   </button>
@@ -781,7 +799,14 @@ export function AttendancePage({ tick, refresh, toast }) {
   const classes   = useMemo(() => DB.getClasses(),  [tick]);
   const staffList = useMemo(() => DB.getStaff(),    [tick]);
   const [tab, setTab] = useState("students");
-  const { handlers, containerStyle, contentStyle, contentKey } = useSwipeTabs(ATT_TABS, tab, setTab);
+  // Track whether a class is open inside the students tab so we can
+  // suppress the students↔staff swipe and let the inner class swipe work.
+  const [classOpen, setClassOpen] = useState(false);
+  const { handlers, containerStyle, contentStyle, contentKey } = useSwipeTabs(
+    ATT_TABS, tab, classOpen ? null : setTab,
+  );
+
+  const tabIdx = ATT_TABS.indexOf(tab);
 
   return (
     <>
@@ -791,17 +816,22 @@ export function AttendancePage({ tick, refresh, toast }) {
         <button className={`tab-btn ${tab === "staff" ? "active" : ""}`} onClick={() => setTab("staff")}>Staff</button>
       </div>
 
-      {/* Swipe hint */}
-      <div className="swipe-hint" style={{ justifyContent: "space-between", marginBottom: 4 }}>
-        {tab !== ATT_TABS[0] && <span>‹ {ATT_TABS[ATT_TABS.indexOf(tab) - 1]}</span>}
-        <span style={{ flex: 1 }} />
-        {tab !== ATT_TABS[ATT_TABS.length - 1] && <span>{ATT_TABS[ATT_TABS.indexOf(tab) + 1]} ›</span>}
-      </div>
+      {/* Swipe hint — only show students↔staff hint when no class is open */}
+      {!classOpen && (
+        <div className="swipe-hint" style={{ justifyContent: "space-between", marginBottom: 4 }}>
+          {tabIdx > 0 && <span>‹ {ATT_TABS[tabIdx - 1].charAt(0).toUpperCase() + ATT_TABS[tabIdx - 1].slice(1)}</span>}
+          <span style={{ flex: 1 }} />
+          {tabIdx < ATT_TABS.length - 1 && <span>{ATT_TABS[tabIdx + 1].charAt(0).toUpperCase() + ATT_TABS[tabIdx + 1].slice(1)} ›</span>}
+        </div>
+      )}
 
       <div {...handlers} style={containerStyle}>
         <div key={contentKey} style={contentStyle}>
           {tab === "students" && (
-            <StudentsAttendanceTab tick={tick} refresh={refresh} toast={toast} classes={classes} />
+            <StudentsAttendanceTab
+              tick={tick} refresh={refresh} toast={toast} classes={classes}
+              onClassOpenChange={setClassOpen}
+            />
           )}
           {tab === "staff" && (
             <StaffAttendanceTab tick={tick} refresh={refresh} toast={toast} staffList={staffList} />

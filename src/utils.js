@@ -36,34 +36,346 @@ export function optionList(items, placeholder = "-- Select --") {
   ];
 }
 
+/** Returns true when running inside Capacitor (native Android/iOS) */
+function isCapacitor() {
+  return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+}
+
 /**
- * Inject HTML into #printArea and trigger window.print().
- * The @media print CSS hides everything else, so only printArea is visible.
- * On Android/iOS this opens the system print → Save as PDF dialog.
+ * Wraps raw body HTML into a complete, standalone HTML document string
+ * with embedded print-ready CSS — safe to open in any browser or WebView.
+ *
+ * ── Layout ──────────────────────────────────────────────────────────
+ * Screen  : white A4 card (794 × 1123 px) centred on a grey background
+ * Print   : @page sets A4 portrait + 15 mm margins; card padding removed
+ *           so the browser's own margin is the only whitespace around content
+ * ────────────────────────────────────────────────────────────────────
  */
-export function printPDF(htmlContent) {
-  const el = document.getElementById("printArea");
-  if (!el) return;
-  el.innerHTML = htmlContent;
-  el.style.display = "block";
+function buildHtmlDocument(bodyHtml) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>School Manager Report</title>
+  <style>
+    /* ── Reset ─────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    /* ── Screen chrome ─────────────────── */
+    html { background: #d0d0d0; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #111;
+      background: #d0d0d0;
+      padding: 24px 16px;
+    }
+
+    /* A4 at 96 dpi = 794 × 1123 px.
+       Content column = 210 mm − 2×15 mm margins = 180 mm ≈ 734 px.
+       We give the card 794 px so the browser centres it; inner padding
+       mirrors the @page 15 mm margin so the screen preview looks like
+       the final printed page. */
+    .print-page {
+      width: 794px;
+      min-height: 1123px;
+      margin: 0 auto;
+      background: #fff;
+      padding: 15mm 15mm 20mm;   /* top/side = same as @page margin; more at bottom */
+      box-shadow: 0 3px 20px rgba(0,0,0,.18);
+    }
+
+    /* ── Page header ───────────────────── */
+    .print-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 2.5px solid #1565c0;
+      padding-bottom: 10px;
+      margin-bottom: 16px;
+      gap: 14px;
+    }
+    .print-school      { display: flex; align-items: center; gap: 10px; }
+    .print-school img  { height: 52px; width: 52px; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+    .print-school-name { font-size: 17px; font-weight: 700; color: #1565c0; }
+    .print-school-sub  { font-size: 11px; color: #555; margin-top: 3px; }
+    .print-title-block { text-align: right; flex-shrink: 0; }
+    .print-doc-title   { font-size: 15px; font-weight: 700; color: #111; }
+    .print-date        { font-size: 10px; color: #888; margin-top: 4px; }
+
+    /* ── Body ──────────────────────────── */
+    .print-body { margin-bottom: 24px; }
+
+    /* ── Footer ────────────────────────── */
+    .print-footer {
+      border-top: 1px solid #dde;
+      padding-top: 8px;
+      font-size: 10px;
+      color: #999;
+      text-align: center;
+    }
+
+    /* ── Table ─────────────────────────── */
+    .print-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      margin-bottom: 14px;
+      page-break-inside: auto;
+    }
+    .print-table thead { display: table-header-group; }  /* repeat on page break */
+    .print-table tr    { page-break-inside: avoid; }
+    .print-table th {
+      background: #1565c0;
+      color: #fff;
+      padding: 7px 9px;
+      text-align: left;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .print-table td {
+      padding: 6px 9px;
+      border-bottom: 1px solid #e8eaf0;
+      vertical-align: top;
+      word-break: break-word;
+    }
+    .print-table tr:nth-child(even) td {
+      background: #f5f7ff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .print-table tr:last-child td { border-bottom: none; }
+
+    /* ── Summary boxes (expenses / fees) ─ */
+    .summary-row {
+      display: table;          /* table layout survives print better than flex */
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 10px 0;
+      margin-bottom: 14px;
+    }
+    .summary-cell {
+      display: table-cell;
+      border: 1.5px solid #dde;
+      border-radius: 8px;
+      padding: 10px 12px;
+      text-align: center;
+      vertical-align: middle;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .summary-label { font-size: 11px; color: #666; margin-bottom: 4px; }
+    .summary-value { font-size: 18px; font-weight: 700; }
+    .summary-value.green  { color: #2e7d32; }
+    .summary-value.red    { color: #c62828; }
+    .summary-value.blue   { color: #1565c0; }
+    .summary-value.orange { color: #e65100; }
+
+    /* ── Result / receipt card ─────────── */
+    .result-card-header {
+      display: table;
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      background: #f0f4ff;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .result-stats-row {
+      display: table;
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 10px 0;
+      margin-top: 16px;
+      margin-bottom: 0;
+    }
+    .result-stat {
+      display: table-cell;
+      border: 2px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .result-stat-label { font-size: 10px; color: #666; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+    .result-stat-value { font-size: 20px; font-weight: 800; }
+    .result-stat.pass { background: #e8f5e9; border-color: #2e7d32; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .result-stat.fail { background: #ffebee; border-color: #c62828; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+    /* ── Receipt box ───────────────────── */
+    .receipt-box {
+      border: 2px solid #1565c0;
+      border-radius: 10px;
+      padding: 18px;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    .receipt-meta {
+      display: table;
+      width: 100%;
+      margin-bottom: 12px;
+      font-size: 12px;
+      color: #555;
+    }
+    .receipt-meta-l { display: table-cell; }
+    .receipt-meta-r { display: table-cell; text-align: right; }
+    .receipt-detail {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 12px;
+      font-size: 13px;
+    }
+    .receipt-detail td { padding: 5px 0; vertical-align: top; }
+    .receipt-detail td:first-child { color: #555; width: 120px; }
+    .receipt-amount-box {
+      background: #f0f4ff;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    .receipt-footer {
+      border-top: 1px dashed #ccc;
+      padding-top: 10px;
+      font-size: 11px;
+      color: #888;
+      display: table;
+      width: 100%;
+    }
+    .receipt-footer-l { display: table-cell; }
+    .receipt-footer-r { display: table-cell; text-align: right; }
+
+    /* ── Print media ───────────────────── */
+    @media print {
+      html, body {
+        background: #fff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .print-page {
+        width: auto !important;
+        min-height: auto !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+      }
+      @page {
+        size: A4 portrait;
+        margin: 15mm;
+      }
+    }
+  </style>
+</head>
+<body>
+  ${bodyHtml}
+</body>
+</html>`;
+}
+
+/**
+ * Downloads/prints the given HTML content.
+ *
+ * - Browser: opens the content in a new tab and triggers window.print()
+ * - Capacitor (Android): writes an HTML file to the cache directory and
+ *   opens it via the Share sheet so the user can print or save as PDF.
+ */
+export async function printPDF(htmlContent) {
+  const fullHtml = buildHtmlDocument(htmlContent);
+
+  if (isCapacitor()) {
+    try {
+      const { Filesystem, Directory } = await import("@capacitor/filesystem");
+      const { Share } = await import("@capacitor/share");
+
+      const fileName = `report_${Date.now()}.html`;
+
+      await Filesystem.writeFile({
+        path: fileName,
+        data: fullHtml,
+        directory: Directory.Cache,
+        encoding: "utf8",
+      });
+
+      const fileResult = await Filesystem.getUri({
+        directory: Directory.Cache,
+        path: fileName,
+      });
+
+      await Share.share({
+        title: "School Manager Report",
+        text: "Open with a browser or PDF app to print / save.",
+        url: fileResult.uri,
+        dialogTitle: "Save or Print Report",
+      });
+    } catch (err) {
+      // Fallback: open a blob URL in the browser
+      console.error("Capacitor PDF share failed:", err);
+      _printInNewWindow(fullHtml);
+    }
+  } else {
+    _printInNewWindow(fullHtml);
+  }
+}
+
+/** Opens the HTML in a new window and triggers the print dialog */
+function _printInNewWindow(fullHtml) {
+  const win = window.open("", "_blank");
+  if (!win) {
+    // Popup blocked — fall back to the hidden #printArea method
+    const el = document.getElementById("printArea");
+    if (el) {
+      el.innerHTML = fullHtml;
+      el.style.display = "block";
+      setTimeout(() => {
+        window.print();
+        el.style.display = "none";
+        el.innerHTML = "";
+      }, 200);
+    }
+    return;
+  }
+  win.document.open();
+  win.document.write(fullHtml);
+  win.document.close();
+  // Give images/fonts time to load before printing
+  win.onload = () => {
+    setTimeout(() => {
+      win.focus();
+      win.print();
+      win.close();
+    }, 300);
+  };
+  // Fallback if onload never fires (e.g. no resources to load)
   setTimeout(() => {
-    window.print();
-    // Re-hide after print dialog closes (print is synchronous on most browsers)
-    el.style.display = "none";
-    el.innerHTML = "";
-  }, 120);
+    try {
+      win.focus();
+      win.print();
+      win.close();
+    } catch (_) {
+      // window already closed or print already triggered
+    }
+  }, 800);
 }
 
 /** Shared print page wrapper — adds school header + footer */
 export function printPage({ schoolName, schoolLogo, title, subtitle, bodyHtml }) {
   const logoHtml = schoolLogo
-    ? `<img src="${schoolLogo}" style="height:48px;width:48px;object-fit:cover;border-radius:8px;vertical-align:middle;margin-right:10px;" />`
+    ? `<img src="${schoolLogo}" style="height:52px;width:52px;object-fit:cover;border-radius:8px;margin-right:10px;vertical-align:middle;flex-shrink:0;" />`
     : "";
   const now = new Date().toLocaleDateString("en-IN", {
     day: "2-digit", month: "short", year: "numeric",
   });
 
-  printPDF(`
+  return printPDF(`
     <div class="print-page">
       <div class="print-header">
         <div class="print-school">
@@ -82,7 +394,7 @@ export function printPage({ schoolName, schoolLogo, title, subtitle, bodyHtml })
         ${bodyHtml}
       </div>
       <div class="print-footer">
-        ${schoolName || "School Manager"} · Generated on ${now}
+        ${schoolName || "School Manager"} &nbsp;·&nbsp; Generated on ${now}
       </div>
     </div>
   `);

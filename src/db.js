@@ -85,6 +85,7 @@ export const DB = (() => {
       "staff",
       "feeStructure",
       "fees",
+      "concessions",
       "expenses",
       "attendance",
       "staffAttendance",
@@ -197,6 +198,10 @@ export const DB = (() => {
       getFees().filter((f) => f.studentId !== id),
     );
     set(
+      "concessions",
+      getConcessions().filter((c) => c.studentId !== id),
+    );
+    set(
       "marks",
       getMarks().filter((m) => m.studentId !== id),
     );
@@ -292,6 +297,40 @@ export const DB = (() => {
     set(
       "fees",
       getFees().filter((f) => f.id !== id),
+    );
+  }
+
+  // ============================================================
+  // CONCESSIONS / DISCOUNTS
+  // ============================================================
+  function getConcessions() {
+    return get("concessions");
+  }
+  function getConcessionsByStudent(sid) {
+    return get("concessions").filter((c) => c.studentId === sid);
+  }
+
+  function addConcession(data) {
+    const list = getConcessions();
+    const item = { id: uid(), ...data };
+    list.push(item);
+    set("concessions", list);
+    return item;
+  }
+
+  function updateConcession(id, data) {
+    const list = getConcessions();
+    const idx = list.findIndex((c) => c.id === id);
+    if (idx > -1) {
+      list[idx] = { ...list[idx], ...data };
+      set("concessions", list);
+    }
+  }
+
+  function deleteConcession(id) {
+    set(
+      "concessions",
+      getConcessions().filter((c) => c.id !== id),
     );
   }
 
@@ -533,7 +572,7 @@ export const DB = (() => {
     // Only wipe data keys for non-default sessions
     if (!session?.isDefault) {
       [
-        "classes","students","staff","feeStructure","fees","expenses",
+        "classes","students","staff","feeStructure","fees","concessions","expenses",
         "attendance","staffAttendance","exams","marks","holidays","dashboardOrder",
       ].forEach((k) => localStorage.removeItem(id + "_" + k));
     }
@@ -580,6 +619,10 @@ export const DB = (() => {
     const data = {
       version: 1,
       exportedAt: new Date().toISOString(),
+      // Include install date so reinstall + import doesn't reset the trial
+      installDate: localStorage.getItem("sm_install_date") || null,
+      // Include license token so a paid license survives reinstall + restore
+      licenseToken: localStorage.getItem("sm_license_token") || null,
       schools,
       schoolData: {},
     };
@@ -591,6 +634,7 @@ export const DB = (() => {
         "staff",
         "feeStructure",
         "fees",
+        "concessions",
         "expenses",
         "attendance",
         "staffAttendance",
@@ -616,6 +660,23 @@ export const DB = (() => {
         );
       });
     });
+    // Restore install date — always keep the EARLIEST date to prevent
+    // users from resetting their trial by exporting and reimporting.
+    if (data.installDate) {
+      const existing = localStorage.getItem("sm_install_date");
+      if (!existing) {
+        // Fresh install — use the date from backup
+        localStorage.setItem("sm_install_date", data.installDate);
+      } else {
+        // Keep whichever date is earlier
+        const earlier = data.installDate < existing ? data.installDate : existing;
+        localStorage.setItem("sm_install_date", earlier);
+      }
+    }
+    // Also restore license token if present in backup
+    if (data.licenseToken) {
+      localStorage.setItem("sm_license_token", data.licenseToken);
+    }
   }
 
   // ============================================================
@@ -669,6 +730,11 @@ export const DB = (() => {
     getFeesByStudent,
     addFee,
     deleteFee,
+    getConcessions,
+    getConcessionsByStudent,
+    addConcession,
+    updateConcession,
+    deleteConcession,
     getExpenses,
     getExpenseById,
     addExpense,

@@ -1,0 +1,18 @@
+{
+  "name": "school-manager-functions",
+  "description": "Firebase Cloud Functions for School Manager licensing",
+  "scripts": {
+    "serve": "firebase emulators:start --only functions",
+    "deploy": "firebase deploy --only functions"
+  },
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "dependencies": {
+    "firebase-admin": "^12.0.0",
+    "firebase-functions": "^5.0.0",
+    "jsonwebtoken": "^9.0.2"
+  },
+  "private": true
+}

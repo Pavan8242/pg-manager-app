@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { DB } from "../db.js";
 import { HOLIDAY_TYPES } from "../constants.js";
 import { SearchSvg } from "../components/Icons.jsx";
@@ -100,7 +100,7 @@ function importNationalHolidays(refresh, toast) {
 /* ─────────────────────────────────────────────
    Holiday Form  (start + end date, stacked)
 ───────────────────────────────────────────── */
-function HolidayForm({ item, onSave, onCancel }) {
+function HolidayForm({ item, onSave, onCancel, onDelete }) {
   const norm = item ? normalise(item) : null;
   const [form, setForm] = useState({
     name:      norm?.name      || "",
@@ -163,6 +163,15 @@ function HolidayForm({ item, onSave, onCancel }) {
         </button>
         <button className="btn btn-ghost btn-sm" style={{ flex: 1 }} onClick={onCancel}>Cancel</button>
       </div>
+      {item && onDelete && (
+        <button
+          className="btn btn-danger btn-sm"
+          style={{ marginTop: 8, width: "100%" }}
+          onClick={onDelete}
+        >
+          Delete Holiday
+        </button>
+      )}
     </div>
   );
 }
@@ -375,6 +384,32 @@ export function HolidaysPage({ tick, refresh, toast, askConfirm }) {
   const [editItem,   setEditItem]   = useState(null);
   const [calMonth,   setCalMonth]   = useState(DB.today().slice(0, 7));
 
+  // Swipe to switch type filter
+  const FILTER_TABS = ["All", ...HOLIDAY_TYPES]; // All, National, Regional, State, School, Other
+  const touchStartX = useRef(0);
+  const touchStartY = useRef(0);
+  const swipeDir    = useRef(null);
+
+  function onTouchStart(e) {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+    swipeDir.current = null;
+  }
+  function onTouchMove(e) {
+    if (swipeDir.current) return;
+    const dx = Math.abs(e.touches[0].clientX - touchStartX.current);
+    const dy = Math.abs(e.touches[0].clientY - touchStartY.current);
+    if (dx > 6 || dy > 6) swipeDir.current = dx > dy ? "h" : "v";
+  }
+  function onTouchEnd(e) {
+    if (swipeDir.current !== "h") return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    if (Math.abs(dx) < 50) return;
+    const idx = FILTER_TABS.indexOf(filterType);
+    if (dx < 0 && idx < FILTER_TABS.length - 1) setFilterType(FILTER_TABS[idx + 1]);
+    else if (dx > 0 && idx > 0) setFilterType(FILTER_TABS[idx - 1]);
+  }
+
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const allHolidays = useMemo(() => DB.getHolidays(), [tick]);
 
@@ -405,7 +440,9 @@ export function HolidaysPage({ tick, refresh, toast, askConfirm }) {
   }
   function handleDelete(h) {
     askConfirm("Delete Holiday", `Remove "${h.name}"?`, () => {
-      DB.deleteHoliday(h.id); toast("Holiday deleted"); refresh();
+      DB.deleteHoliday(h.id); toast("Holiday deleted");
+      setShowForm(false); setEditItem(null);
+      refresh();
     });
   }
   function startEdit(h) {
@@ -454,7 +491,9 @@ export function HolidaysPage({ tick, refresh, toast, askConfirm }) {
       {/* ── Add/Edit form ── */}
       {showForm && (
         <HolidayForm item={editItem} onSave={handleSave}
-          onCancel={() => { setShowForm(false); setEditItem(null); }} />
+          onCancel={() => { setShowForm(false); setEditItem(null); }}
+          onDelete={editItem ? () => handleDelete(editItem) : undefined}
+        />
       )}
 
       {/* ── Calendar — always visible ── */}
@@ -469,6 +508,11 @@ export function HolidaysPage({ tick, refresh, toast, askConfirm }) {
       <UpcomingHolidays holidays={allHolidays} />
 
       {/* ── Full list ── */}
+      <div
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+      >
       <div className="section-header" style={{ marginBottom: 8 }}>
         <div className="section-title" style={{ fontSize: 14 }}>All Holidays</div>
       </div>
@@ -487,6 +531,20 @@ export function HolidaysPage({ tick, refresh, toast, askConfirm }) {
             onClick={() => setFilterType(t)}>{t}</button>
         ))}
       </div>
+
+      {/* Swipe hint for filter */}
+      {(() => {
+        const idx = FILTER_TABS.indexOf(filterType);
+        const prev = idx > 0 ? FILTER_TABS[idx - 1] : null;
+        const next = idx < FILTER_TABS.length - 1 ? FILTER_TABS[idx + 1] : null;
+        return (prev || next) ? (
+          <div className="swipe-hint" style={{ justifyContent: "space-between", marginBottom: 4 }}>
+            {prev && <span>‹ {prev}</span>}
+            <span style={{ flex: 1 }} />
+            {next && <span>{next} ›</span>}
+          </div>
+        ) : null;
+      })()}
 
       {filtered.length === 0 ? (
         <Empty
@@ -535,8 +593,16 @@ export function HolidaysPage({ tick, refresh, toast, askConfirm }) {
                     </div>
                   </div>
                   <div className="item-actions">
-                    <button className="btn btn-outline btn-xs" onClick={() => startEdit(h)}>Edit</button>
-                    <button className="btn btn-danger btn-xs" onClick={() => handleDelete(h)}>Del</button>
+                    <button
+                      className="icon-btn"
+                      title="Edit holiday"
+                      onClick={() => startEdit(h)}
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                        <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                      </svg>
+                    </button>
                   </div>
                 </div>
               );
@@ -544,6 +610,7 @@ export function HolidaysPage({ tick, refresh, toast, askConfirm }) {
           </div>
         ))
       )}
+      </div>
     </div>
   );
 }

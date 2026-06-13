@@ -29,10 +29,14 @@ function getInitialItems() {
 
 const LONG_PRESS_MS = 400;
 
-export function Dashboard({ setPage, school }) {
+const WHATSAPP_URL = "https://wa.me/917981673320";
+
+export function Dashboard({ setPage, school, licenseStatus }) {
   const [items, setItems] = useState(getInitialItems);
   const [draggingId, setDraggingId] = useState(null);
   const [showHint, setShowHint] = useState(false);
+  const [bannerVisible, setBannerVisible] = useState(false);
+  const bannerTimer = useRef(null);
 
   const itemsRef       = useRef(items);
   itemsRef.current     = items;
@@ -82,6 +86,18 @@ export function Dashboard({ setPage, school }) {
     dragIdxRef.current  = null;
   }, [school?.id]);
 
+  // Show banner for 60 s every time the Dashboard mounts (app open / navigation back).
+  // Exception: when ≤5 days remain (trial_expiring / expiring) — always keep it visible.
+  const needsBanner  = ["trial", "trial_expiring", "expiring"].includes(licenseStatus?.status);
+  const isUrgent     = ["trial_expiring", "expiring"].includes(licenseStatus?.status);
+  useEffect(() => {
+    if (!needsBanner) return;
+    setBannerVisible(true);
+    if (isUrgent) return;                                          // stay visible forever
+    bannerTimer.current = setTimeout(() => setBannerVisible(false), 60_000);
+    return () => clearTimeout(bannerTimer.current);
+  }, [needsBanner, isUrgent]);
+
   const persist = useCallback((list) => {
     DB.saveDashboardOrder(list.map((i) => i.id));
   }, []);
@@ -125,6 +141,7 @@ export function Dashboard({ setPage, school }) {
     removeNativeTouchMove();
     clearTimeout(longPressTimer.current);
     clearTimeout(hintTimer.current);
+    clearTimeout(bannerTimer.current);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   function handleTouchStart(e, idx) {
@@ -230,6 +247,51 @@ export function Dashboard({ setPage, school }) {
           })}
         </div>
       </div>
+
+      {/* ── Trial / license warning banners — tap anywhere to open WhatsApp ── */}
+      {licenseStatus?.status === "trial" && bannerVisible && (
+        <a
+          className="license-banner license-banner-trial"
+          href={`https://wa.me/${WHATSAPP_URL}?text=${encodeURIComponent("Hi, I'd like to buy a license for School Manager app.")}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span className="license-banner-icon">🎉</span>
+          <span>
+            Free trial — <strong>{licenseStatus.daysLeft} day{licenseStatus.daysLeft !== 1 ? "s" : ""} remaining</strong>.
+            Tap to get a license key.
+          </span>
+          <button className="license-banner-close" onClick={(e) => { e.preventDefault(); setBannerVisible(false); }} aria-label="Dismiss">✕</button>
+        </a>
+      )}
+      {licenseStatus?.status === "trial_expiring" && bannerVisible && (
+        <a
+          className="license-banner license-banner-warn"
+          href={`https://wa.me/${WHATSAPP_URL}?text=${encodeURIComponent("Hi, my School Manager trial expires in " + licenseStatus.daysLeft + " days. I'd like to purchase a license.")}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span className="license-banner-icon">⚠️</span>
+          <span>
+            Trial expires in <strong>{licenseStatus.daysLeft} day{licenseStatus.daysLeft !== 1 ? "s" : ""}</strong>.
+            Tap to contact us.
+          </span>
+        </a>
+      )}
+      {licenseStatus?.status === "expiring" && bannerVisible && (
+        <a
+          className="license-banner license-banner-warn"
+          href={`https://wa.me/${WHATSAPP_URL}?text=${encodeURIComponent("Hi, my School Manager license expires in " + licenseStatus.daysLeft + " days. I'd like to renew.")}`}
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span className="license-banner-icon">⚠️</span>
+          <span>
+            License expires in <strong>{licenseStatus.daysLeft} day{licenseStatus.daysLeft !== 1 ? "s" : ""}</strong>.
+            Tap to renew.
+          </span>
+        </a>
+      )}
 
       <div className="section-header">
         <div className="section-title">Modules</div>

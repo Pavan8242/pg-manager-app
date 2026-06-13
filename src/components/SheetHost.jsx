@@ -5,6 +5,7 @@ import {
   RUPEE,
   FEE_TYPES,
   EXPENSE_CATEGORIES,
+  INCOME_CATEGORIES,
   PAYMENT_MODES,
   CLASS_NAME_SUGGESTIONS,
   SECTION_SUGGESTIONS,
@@ -16,6 +17,7 @@ import {
   MEDIUM_SUGGESTIONS,
   VENDOR_SUGGESTIONS,
   EXPENSE_TITLE_SUGGESTIONS,
+  INCOME_TITLE_SUGGESTIONS,
 } from "../constants.js";
 import { CloseIcon } from "./Icons.jsx";
 import {
@@ -32,7 +34,7 @@ import {
 } from "./UI.jsx";
 
 /* ── CLASS FORM ── */
-function ClassForm({ sheet, close, refresh, toast }) {
+function ClassForm({ sheet, close, refresh, toast, askConfirm }) {
   const [name, setName] = useState(sheet.item?.name || "");
   const [section, setSection] = useState(sheet.item?.section || "");
 
@@ -65,6 +67,19 @@ function ClassForm({ sheet, close, refresh, toast }) {
     close();
   }
 
+  function remove() {
+    askConfirm(
+      "Delete Class",
+      `Delete "${sheet.item.displayName}"? All students, fees and exams in this class will also be removed.`,
+      () => {
+        DB.deleteClass(sheet.item.id);
+        toast("Class deleted");
+        refresh();
+        close();
+      },
+    );
+  }
+
   return (
     <>
       <SuggestInput
@@ -84,12 +99,21 @@ function ClassForm({ sheet, close, refresh, toast }) {
       <button className="btn btn-primary" onClick={save}>
         Save Class
       </button>
+      {sheet.item && (
+        <button
+          className="btn btn-danger"
+          style={{ marginTop: 8 }}
+          onClick={remove}
+        >
+          Delete Class
+        </button>
+      )}
     </>
   );
 }
 
 /* ── STUDENT FORM ── */
-function StudentForm({ sheet, close, refresh, toast }) {
+function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
   const s = sheet.item || {};
   // Support prefill.classId when opened from inside a class detail view
   const prefillClassId = sheet.prefill?.classId || "";
@@ -299,12 +323,32 @@ function StudentForm({ sheet, close, refresh, toast }) {
       <button className="btn btn-primary" onClick={save}>
         Save Student
       </button>
+      {sheet.item && (
+        <button
+          className="btn btn-danger"
+          style={{ marginTop: 8 }}
+          onClick={() =>
+            askConfirm(
+              "Delete Student",
+              `Delete ${sheet.item.name}? All their fees and marks will also be removed.`,
+              () => {
+                DB.deleteStudent(sheet.item.id);
+                toast("Student deleted");
+                refresh();
+                close();
+              },
+            )
+          }
+        >
+          Delete Student
+        </button>
+      )}
     </>
   );
 }
 
 /* ── STAFF FORM ── */
-function StaffForm({ sheet, close, refresh, toast }) {
+function StaffForm({ sheet, close, refresh, toast, askConfirm }) {
   const item = sheet.item || {};
   const [form, setForm] = useState({
     name: item.name || "",
@@ -407,6 +451,22 @@ function StaffForm({ sheet, close, refresh, toast }) {
       <button className="btn btn-primary" onClick={save}>
         Save Staff
       </button>
+      {sheet.item && (
+        <button
+          className="btn btn-danger"
+          style={{ marginTop: 8 }}
+          onClick={() =>
+            askConfirm("Delete Staff", `Delete ${sheet.item.name}?`, () => {
+              DB.deleteStaff(sheet.item.id);
+              toast("Staff deleted");
+              refresh();
+              close();
+            })
+          }
+        >
+          Delete Staff
+        </button>
+      )}
     </>
   );
 }
@@ -840,13 +900,103 @@ function FeeCollectForm({ sheet, close, refresh, toast }) {
   );
 }
 
+/* ── CONCESSION FORM ── */
+function ConcessionForm({ sheet, close, refresh, toast }) {
+  const existing = sheet.item || null;
+  const studentId = sheet.prefill?.studentId || existing?.studentId || "";
+  const studentName = sheet.prefill?.studentName || "";
+
+  const [label, setLabel] = useState(existing?.label || "");
+  const [amount, setAmount] = useState(existing ? String(existing.amount) : "");
+  const [note, setNote] = useState(existing?.note || "");
+
+  const CONCESSION_LABELS = [
+    "Sibling Discount",
+    "Merit Scholarship",
+    "Need-Based Concession",
+    "Staff Ward Discount",
+    "Early Admission Discount",
+    "RTE Concession",
+    "Management Quota Discount",
+    "Sports Quota",
+    "Cultural/Arts Scholarship",
+    "Other",
+  ];
+
+  function save() {
+    if (!label.trim()) return toast("Enter a label for this concession");
+    if (!Number(amount) || Number(amount) <= 0)
+      return toast("Enter a valid discount amount");
+    const data = {
+      studentId,
+      label: label.trim(),
+      amount: Number(amount),
+      note: note.trim(),
+    };
+    if (existing) {
+      DB.updateConcession(existing.id, data);
+      toast("Concession updated");
+    } else {
+      DB.addConcession(data);
+      toast("Concession added");
+    }
+    refresh();
+    close();
+  }
+
+  return (
+    <>
+      {studentName && (
+        <div
+          className="card card-flat"
+          style={{ marginBottom: 12, padding: "10px 12px" }}
+        >
+          <div className="text-sm text-muted">Student</div>
+          <div className="font-bold">{studentName}</div>
+        </div>
+      )}
+      <SuggestInput
+        label="Concession Label *"
+        value={label}
+        onChange={setLabel}
+        suggestions={CONCESSION_LABELS}
+        placeholder="e.g. Sibling Discount"
+      />
+      <Input
+        label={`Discount Amount (${RUPEE}) *`}
+        type="number"
+        value={amount}
+        onChange={setAmount}
+        placeholder="e.g. 500"
+      />
+      <Field label="Note (optional)">
+        <textarea
+          className="form-control"
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Reason or reference"
+          rows={2}
+        />
+      </Field>
+      <button className="btn btn-primary" onClick={save}>
+        {existing ? "Update Concession" : "Add Concession"}
+      </button>
+    </>
+  );
+}
+
 /* ── EXPENSE FORM ── */
 function ExpenseForm({ sheet, close, refresh, toast }) {
   const item = sheet.item || {};
+  // Only allow "expense" or "income" — no budget
+  const initialType = item.type === "budget"
+    ? "expense"
+    : item.type || sheet.entryType || "expense";
+
   const [form, setForm] = useState({
-    type: item.type || sheet.entryType || "expense",
+    type: initialType,
     title: item.title || "",
-    category: item.category || "Miscellaneous",
+    category: item.category || (initialType === "income" ? "Tuition Fee" : "Miscellaneous"),
     amount: item.amount || "",
     date: item.date || DB.today(),
     paymentMode: item.paymentMode || "Cash",
@@ -855,22 +1005,28 @@ function ExpenseForm({ sheet, close, refresh, toast }) {
     note: item.note || "",
   });
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const isBudget = form.type === "budget";
+  const isIncome = form.type === "income";
+
+  // When type switches, reset category to a sensible default
+  function switchType(v) {
+    setForm((f) => ({
+      ...f,
+      type: v,
+      category: v === "income" ? "Tuition Fee" : "Miscellaneous",
+    }));
+  }
+
+  const categories = isIncome ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
+  const titleSuggestions = isIncome ? INCOME_TITLE_SUGGESTIONS : EXPENSE_TITLE_SUGGESTIONS;
 
   function save() {
-    if (!form.title.trim())
-      return toast(isBudget ? "Enter budget name" : "Enter title");
+    if (!form.title.trim()) return toast("Enter title");
     if (!Number(form.amount) || Number(form.amount) <= 0)
       return toast("Enter valid amount");
     sheet.item
-      ? DB.updateExpense(sheet.item.id, {
-          ...form,
-          amount: Number(form.amount),
-        })
+      ? DB.updateExpense(sheet.item.id, { ...form, amount: Number(form.amount) })
       : DB.addExpense({ ...form, amount: Number(form.amount) });
-    toast(
-      sheet.item ? "Entry updated" : isBudget ? "Budget saved" : "Entry saved",
-    );
+    toast(sheet.item ? "Entry updated" : "Entry saved");
     refresh();
     close();
   }
@@ -880,29 +1036,29 @@ function ExpenseForm({ sheet, close, refresh, toast }) {
       <Field label="Type">
         <Select
           value={form.type}
-          onChange={(v) => set("type", v)}
-          options={["expense", "income", "budget"].map((v) => ({
-            value: v,
-            label: v.charAt(0).toUpperCase() + v.slice(1),
-          }))}
+          onChange={switchType}
+          options={[
+            { value: "expense", label: "Expense" },
+            { value: "income",  label: "Income"  },
+          ]}
         />
       </Field>
       <SuggestInput
         label="Title *"
         value={form.title}
         onChange={(v) => set("title", v)}
-        suggestions={EXPENSE_TITLE_SUGGESTIONS}
-        placeholder="e.g. Teacher Salary"
+        suggestions={titleSuggestions}
+        placeholder={isIncome ? "e.g. Tuition Fee Collection" : "e.g. Teacher Salary"}
       />
       <Field label="Category">
         <Select
           value={form.category}
           onChange={(v) => set("category", v)}
-          options={EXPENSE_CATEGORIES.map((v) => ({ value: v, label: v }))}
+          options={categories.map((v) => ({ value: v, label: v }))}
         />
       </Field>
       <Input
-        label={isBudget ? `Monthly Limit (${RUPEE})` : `Amount (${RUPEE})`}
+        label={`Amount (${RUPEE})`}
         type="number"
         value={form.amount}
         onChange={(v) => set("amount", v)}
@@ -913,29 +1069,25 @@ function ExpenseForm({ sheet, close, refresh, toast }) {
         value={form.date}
         onChange={(v) => set("date", v)}
       />
-      {!isBudget && (
-        <>
-          <Field label="Payment Mode">
-            <Select
-              value={form.paymentMode}
-              onChange={(v) => set("paymentMode", v)}
-              options={PAYMENT_MODES.map((v) => ({ value: v, label: v }))}
-            />
-          </Field>
-          <SuggestInput
-            label="Vendor / Party"
-            value={form.vendor}
-            onChange={(v) => set("vendor", v)}
-            suggestions={VENDOR_SUGGESTIONS}
-            placeholder="e.g. Book Store"
-          />
-          <Input
-            label="Receipt No."
-            value={form.receiptNo}
-            onChange={(v) => set("receiptNo", v)}
-          />
-        </>
-      )}
+      <Field label="Payment Mode">
+        <Select
+          value={form.paymentMode}
+          onChange={(v) => set("paymentMode", v)}
+          options={PAYMENT_MODES.map((v) => ({ value: v, label: v }))}
+        />
+      </Field>
+      <SuggestInput
+        label={isIncome ? "Source / Party" : "Vendor / Party"}
+        value={form.vendor}
+        onChange={(v) => set("vendor", v)}
+        suggestions={isIncome ? [] : VENDOR_SUGGESTIONS}
+        placeholder={isIncome ? "e.g. Parent name or batch" : "e.g. Book Store"}
+      />
+      <Input
+        label="Receipt No."
+        value={form.receiptNo}
+        onChange={(v) => set("receiptNo", v)}
+      />
       <Field label="Note">
         <textarea
           className="form-control"
@@ -1586,15 +1738,14 @@ export function SheetHost({
       ? "Edit Entry"
       : sheet.entryType === "income"
         ? "Add Income"
-        : sheet.entryType === "budget"
-          ? "Set Budget"
-          : "Add Expense",
+        : "Add Expense",
   };
   const staticTitles = {
     studentProfile: "Student Profile",
     staffProfile: "Staff Profile",
     feeStructure: "Fee Structure",
     feeCollect: "Collect Fee",
+    concession: sheet.item ? "Edit Concession" : "Add Concession",
     examCreate: "Create Exam",
     examCopy: "Copy Exam",
     marks: "Enter Marks",
@@ -1622,6 +1773,7 @@ export function SheetHost({
         {sheet.type === "staffProfile" && <StaffProfile staff={sheet.item} />}
         {sheet.type === "feeStructure" && <FeeStructureForm {...props} />}
         {sheet.type === "feeCollect" && <FeeCollectForm sheet={sheet} close={close} refresh={refresh} toast={toast} />}
+        {sheet.type === "concession" && <ConcessionForm sheet={sheet} close={close} refresh={refresh} toast={toast} />}
         {sheet.type === "expense" && <ExpenseForm {...props} />}
         {sheet.type === "examCreate" && <ExamCreateForm {...props} />}
         {sheet.type === "examCopy" && <ExamCopyForm {...props} />}

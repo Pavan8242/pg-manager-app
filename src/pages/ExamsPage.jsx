@@ -48,6 +48,7 @@ export function ExamsPage({ tick, refresh, toast, openSheet, askConfirm }) {
           return (
             <ListItem
               key={exam.id}
+              onClick={() => openSheet({ type: "viewMarks", item: exam })}
               avatar="📝"
               title={exam.name}
               sub={`${cls?.displayName || "—"} · ${exam.type}`}
@@ -60,24 +61,27 @@ export function ExamsPage({ tick, refresh, toast, openSheet, askConfirm }) {
                   >
                     Enter Marks
                   </button>
-                  <button
-                    className="btn btn-outline btn-xs"
-                    onClick={() => openSheet({ type: "viewMarks", item: exam })}
-                  >
-                    View Marks
-                  </button>
-                  <button
-                    className="btn btn-ghost btn-xs"
-                    onClick={() => openSheet({ type: "examCopy", item: exam })}
-                  >
-                    Copy
-                  </button>
-                  <button
-                    className="btn btn-danger btn-xs"
-                    onClick={() => remove(exam.id)}
-                  >
-                    ✕
-                  </button>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    <button
+                      className="btn btn-ghost btn-xs"
+                      style={{ flex: 1 }}
+                      onClick={() => openSheet({ type: "examCopy", item: exam })}
+                    >
+                      Copy
+                    </button>
+                    <button
+                      className="icon-btn icon-btn-danger"
+                      title="Delete exam"
+                      onClick={() => remove(exam.id)}
+                    >
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <polyline points="3 6 5 6 21 6" />
+                        <path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6" />
+                        <path d="M10 11v6M14 11v6" />
+                        <path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2" />
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               }
             />

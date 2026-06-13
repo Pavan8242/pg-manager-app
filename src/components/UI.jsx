@@ -291,16 +291,22 @@ export function StatCard({ label, value, cls = "" }) {
   );
 }
 
-export function ListItem({ avatar, title, sub, extra, actions }) {
+export function ListItem({ avatar, title, sub, extra, actions, onClick }) {
   return (
-    <div className="list-item fade-in">
+    <div
+      className="list-item fade-in"
+      onClick={onClick}
+      style={onClick ? { cursor: "pointer" } : undefined}
+    >
       <div className="avatar">{avatar}</div>
       <div className="item-info">
         <div className="item-name">{title}</div>
         {sub && <div className="item-sub">{sub}</div>}
         {extra && <div className="item-sub">{extra}</div>}
       </div>
-      <div className="item-actions">{actions}</div>
+      <div className="item-actions" onClick={onClick ? (e) => e.stopPropagation() : undefined}>
+        {actions}
+      </div>
     </div>
   );
 }

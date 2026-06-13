@@ -43,6 +43,8 @@ export function useSwipeTabs(tabs, activeTab, setTab, threshold = 50) {
     direction.current = null;
     setDrag(0);
 
+    if (!setTab) return; // swipe locked externally
+
     if (dx < -threshold && idx < tabs.length - 1) {
       setSlideDir("left");
       setTab(tabs[idx + 1]);

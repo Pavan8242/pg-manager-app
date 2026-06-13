@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { DB } from "../db.js";
 import {
   Section,
@@ -8,7 +8,7 @@ import {
   PrereqBanner,
 } from "../components/UI.jsx";
 
-export function StudentsPage({ tick, refresh, toast, openSheet, askConfirm }) {
+export function StudentsPage({ tick, openSheet }) {
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("");
   const classes = useMemo(() => DB.getClasses(), [tick]);
@@ -25,17 +25,31 @@ export function StudentsPage({ tick, refresh, toast, openSheet, askConfirm }) {
     [tick, search, classFilter],
   );
 
-  function remove(id) {
-    const s = DB.getStudentById(id);
-    askConfirm(
-      "Delete Student",
-      `Delete ${s.name}? All their fees and marks will also be removed.`,
-      () => {
-        DB.deleteStudent(id);
-        toast("Student deleted");
-        refresh();
-      },
-    );
+  // Swipe to switch class filter
+  // tabs = ["", ...classIds]  where "" means "All"
+  const filterTabs = useMemo(() => ["", ...classes.map((c) => c.id)], [classes]);
+  const touchStartX = useRef(0);
+  const touchStartY = useRef(0);
+  const swipeDir = useRef(null);
+
+  function onTouchStart(e) {
+    touchStartX.current = e.touches[0].clientX;
+    touchStartY.current = e.touches[0].clientY;
+    swipeDir.current = null;
+  }
+  function onTouchMove(e) {
+    if (swipeDir.current) return;
+    const dx = Math.abs(e.touches[0].clientX - touchStartX.current);
+    const dy = Math.abs(e.touches[0].clientY - touchStartY.current);
+    if (dx > 6 || dy > 6) swipeDir.current = dx > dy ? "h" : "v";
+  }
+  function onTouchEnd(e) {
+    if (swipeDir.current !== "h") return;
+    const dx = e.changedTouches[0].clientX - touchStartX.current;
+    if (Math.abs(dx) < 50) return;
+    const idx = filterTabs.indexOf(classFilter);
+    if (dx < 0 && idx < filterTabs.length - 1) setClassFilter(filterTabs[idx + 1]);
+    else if (dx > 0 && idx > 0) setClassFilter(filterTabs[idx - 1]);
   }
 
   if (!classes.length) {
@@ -51,8 +65,12 @@ export function StudentsPage({ tick, refresh, toast, openSheet, askConfirm }) {
     );
   }
 
+  const filterIdx = filterTabs.indexOf(classFilter);
+  const prevClass = filterIdx > 0 ? (filterIdx === 1 ? "All" : classes.find((c) => c.id === filterTabs[filterIdx - 1])?.displayName) : null;
+  const nextClass = filterIdx < filterTabs.length - 1 ? (filterIdx + 1 === 0 ? "All" : classes.find((c) => c.id === filterTabs[filterIdx + 1])?.displayName || "All") : null;
+
   return (
-    <>
+    <div onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
       <Section title={`Students (${students.length})`}>
         <button
           className="btn btn-primary btn-sm"
@@ -83,6 +101,16 @@ export function StudentsPage({ tick, refresh, toast, openSheet, askConfirm }) {
           </button>
         ))}
       </div>
+
+      {/* Swipe hint */}
+      {classes.length > 0 && (
+        <div className="swipe-hint" style={{ justifyContent: "space-between", marginBottom: 4 }}>
+          {prevClass != null && <span>‹ {prevClass}</span>}
+          <span style={{ flex: 1 }} />
+          {nextClass != null && <span>{nextClass} ›</span>}
+        </div>
+      )}
+
       {!students.length ? (
         <Empty
           title="No students found"
@@ -95,6 +123,7 @@ export function StudentsPage({ tick, refresh, toast, openSheet, askConfirm }) {
           return (
             <ListItem
               key={s.id}
+              onClick={() => openSheet({ type: "studentProfile", item: s })}
               avatar={
                 s.photo ? <img src={s.photo} /> : s.name.charAt(0).toUpperCase()
               }
@@ -102,33 +131,21 @@ export function StudentsPage({ tick, refresh, toast, openSheet, askConfirm }) {
               sub={`${cls?.displayName || "—"}${s.rollNo ? " · Roll " + s.rollNo : ""}`}
               extra={`📱 ${s.fatherMobile || s.motherMobile || s.guardianMobile || "—"}${s.fatherName ? " · " + s.fatherName : s.motherName ? " · " + s.motherName : s.guardianName ? " · " + s.guardianName : ""}`}
               actions={
-                <>
-                  <button
-                    className="btn btn-outline btn-xs"
-                    onClick={() =>
-                      openSheet({ type: "studentProfile", item: s })
-                    }
-                  >
-                    View
-                  </button>
-                  <button
-                    className="btn btn-ghost   btn-xs"
-                    onClick={() => openSheet({ type: "student", item: s })}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className="btn btn-danger  btn-xs"
-                    onClick={() => remove(s.id)}
-                  >
-                    ✕
-                  </button>
-                </>
+                <button
+                  className="icon-btn"
+                  title="Edit student"
+                  onClick={() => openSheet({ type: "student", item: s })}
+                >
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                    <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                  </svg>
+                </button>
               }
             />
           );
         })
       )}
-    </>
+    </div>
   );
 }

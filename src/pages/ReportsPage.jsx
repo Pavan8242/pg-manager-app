@@ -174,18 +174,18 @@ function ExpensesReport({ month, setMonth, school }) {
 
   function downloadPDF() {
     const summary = `
-      <div style="display:flex;gap:16px;margin-bottom:14px;">
-        <div style="flex:1;border:1px solid #ddd;border-radius:8px;padding:10px;text-align:center;">
-          <div style="font-size:11px;color:#666;">Income</div>
-          <div style="font-size:18px;font-weight:700;color:#2e7d32;">${money(income)}</div>
+      <div class="summary-row">
+        <div class="summary-cell">
+          <div class="summary-label">Income</div>
+          <div class="summary-value green">${money(income)}</div>
         </div>
-        <div style="flex:1;border:1px solid #ddd;border-radius:8px;padding:10px;text-align:center;">
-          <div style="font-size:11px;color:#666;">Expense</div>
-          <div style="font-size:18px;font-weight:700;color:#c62828;">${money(expense)}</div>
+        <div class="summary-cell">
+          <div class="summary-label">Expense</div>
+          <div class="summary-value red">${money(expense)}</div>
         </div>
-        <div style="flex:1;border:1px solid #ddd;border-radius:8px;padding:10px;text-align:center;">
-          <div style="font-size:11px;color:#666;">Balance</div>
-          <div style="font-size:18px;font-weight:700;color:${income - expense >= 0 ? "#2e7d32" : "#c62828"};">${money(income - expense)}</div>
+        <div class="summary-cell">
+          <div class="summary-label">Balance</div>
+          <div class="summary-value ${income - expense >= 0 ? "green" : "red"}">${money(income - expense)}</div>
         </div>
       </div>`;
     printPage({
@@ -366,42 +366,52 @@ function ResultsReport({ classes, classId, setClassId, examId, setExamId, school
       title: exam ? `${exam.name} — ${exam.type}` : "Result Card",
       subtitle: cls?.displayName,
       bodyHtml: `
-        <div style="display:flex;align-items:center;gap:16px;margin-bottom:16px;padding:12px;background:#f0f4ff;border-radius:10px;">
-          <div style="width:56px;height:56px;border-radius:50%;background:#1565c0;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;flex-shrink:0;">
-            ${s.photo ? `<img src="${s.photo}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;" />` : s.name.charAt(0)}
-          </div>
-          <div>
-            <div style="font-size:17px;font-weight:700;">${s.name}</div>
-            <div style="font-size:12px;color:#555;">Class: ${cls?.displayName || "—"} &nbsp;|&nbsp; Roll: ${s.rollNo || "—"} &nbsp;|&nbsp; Parent: ${parent}</div>
+        <div class="result-card-header">
+          <div style="display:table;width:100%;">
+            <div style="display:table-cell;vertical-align:middle;width:64px;padding-right:14px;">
+              <div style="width:56px;height:56px;border-radius:50%;background:#1565c0;color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700;overflow:hidden;">
+                ${s.photo ? `<img src="${s.photo}" style="width:56px;height:56px;border-radius:50%;object-fit:cover;display:block;" />` : s.name.charAt(0)}
+              </div>
+            </div>
+            <div style="display:table-cell;vertical-align:middle;">
+              <div style="font-size:17px;font-weight:700;">${s.name}</div>
+              <div style="font-size:12px;color:#555;margin-top:3px;">Class: ${cls?.displayName || "—"} &nbsp;|&nbsp; Roll: ${s.rollNo || "—"} &nbsp;|&nbsp; Parent: ${parent}</div>
+            </div>
           </div>
         </div>
 
         <table class="print-table">
-          <thead><tr><th>Subject</th><th style="text-align:center">Marks</th><th style="text-align:center">Max</th><th style="text-align:center">%</th><th style="text-align:center">Grade</th></tr></thead>
+          <thead><tr>
+            <th>Subject</th>
+            <th style="text-align:center;">Marks</th>
+            <th style="text-align:center;">Max</th>
+            <th style="text-align:center;">%</th>
+            <th style="text-align:center;">Grade</th>
+          </tr></thead>
           <tbody>${subjectRows}</tbody>
         </table>
 
-        <div style="display:flex;gap:12px;margin-top:16px;">
-          <div style="flex:1;border:2px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
-            <div style="font-size:11px;color:#666;text-transform:uppercase;letter-spacing:0.5px;">Total</div>
-            <div style="font-size:22px;font-weight:800;">${obtained}/${total}</div>
+        <div class="result-stats-row">
+          <div class="result-stat">
+            <div class="result-stat-label">Total</div>
+            <div class="result-stat-value">${obtained}/${total}</div>
           </div>
-          <div style="flex:1;border:2px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
-            <div style="font-size:11px;color:#666;text-transform:uppercase;letter-spacing:0.5px;">Percentage</div>
-            <div style="font-size:22px;font-weight:800;">${pct}%</div>
+          <div class="result-stat">
+            <div class="result-stat-label">Percentage</div>
+            <div class="result-stat-value">${pct}%</div>
           </div>
-          <div style="flex:1;border:2px solid #e2e8f0;border-radius:10px;padding:12px;text-align:center;">
-            <div style="font-size:11px;color:#666;text-transform:uppercase;letter-spacing:0.5px;">Grade</div>
-            <div style="font-size:22px;font-weight:800;">${grade.g}</div>
+          <div class="result-stat">
+            <div class="result-stat-label">Grade</div>
+            <div class="result-stat-value">${grade.g}</div>
           </div>
-          <div style="flex:1;border:2px solid ${passed ? "#2e7d32" : "#c62828"};border-radius:10px;padding:12px;text-align:center;background:${passed ? "#e8f5e9" : "#ffebee"};">
-            <div style="font-size:11px;color:#666;text-transform:uppercase;letter-spacing:0.5px;">Result</div>
-            <div style="font-size:22px;font-weight:800;color:${passed ? "#2e7d32" : "#c62828"}">${passed ? "PASS" : "FAIL"}</div>
+          <div class="result-stat ${passed ? "pass" : "fail"}">
+            <div class="result-stat-label">Result</div>
+            <div class="result-stat-value" style="color:${passed ? "#2e7d32" : "#c62828"};">${passed ? "PASS" : "FAIL"}</div>
           </div>
         </div>
 
-        <div style="margin-top:24px;border-top:1px dashed #ccc;padding-top:12px;font-size:11px;color:#888;text-align:center;">
-          Signature: _________________________ &nbsp;&nbsp;&nbsp; Date: _________________________
+        <div style="margin-top:28px;border-top:1px dashed #ccc;padding-top:12px;font-size:11px;color:#888;text-align:center;">
+          Signature: _________________________ &nbsp;&nbsp;&nbsp;&nbsp; Date: _________________________
         </div>`,
     });
   }

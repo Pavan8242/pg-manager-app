@@ -3,8 +3,15 @@ import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { DB } from "../db.js";
 import { readImage } from "../utils.js";
-import { RUPEE } from "../constants.js";
 import { Section, Input, ImageUpload, Field, Select } from "../components/UI.jsx";
+import {
+  isAutoBackupEnabled, setAutoBackupEnabled,
+  isDriveBackupEnabled, setDriveBackupEnabled,
+  getLastBackupDate,
+} from "../utils/autoBackup.js";
+import {
+  isGDriveConnected, signInWithGoogle, disconnectGDrive,
+} from "../utils/googleDrive.js";
 
 /* ─────────────────────────────────────────────
    Backup helpers
@@ -60,6 +67,9 @@ function SessionManager({ schoolId, sessions, activeSessionId, onSwitchSession, 
   const [newStart, setNewStart] = useState("");
   const [newEnd,   setNewEnd]   = useState("");
   const [copyFrom, setCopyFrom] = useState("");
+  const [copying,  setCopying]  = useState(null); // session id being confirmed for copy
+
+  const defaultSession = sessions.find((s) => s.isDefault);
 
   function createSession() {
     if (!newName.trim())          return toast("Enter a session name (e.g. 2025-26)");
@@ -68,11 +78,20 @@ function SessionManager({ schoolId, sessions, activeSessionId, onSwitchSession, 
     const s = DB.addSession({ schoolId, name: newName.trim(), startDate: newStart, endDate: newEnd });
     if (copyFrom) {
       DB.copySessionData(copyFrom, s.id);
-      toast("Session created and data copied");
+      const fromName = sessions.find((x) => x.id === copyFrom)?.name || "selected session";
+      toast(`Session created — data copied from ${fromName}`);
     } else {
       toast("Session created");
     }
     setShowNew(false); setNewName(""); setNewStart(""); setNewEnd(""); setCopyFrom("");
+    refresh();
+  }
+
+  function copyFromDefault(targetSession) {
+    if (!defaultSession) return toast("No default session found");
+    DB.copySessionData(defaultSession.id, targetSession.id);
+    toast(`Classes, students, staff & fee structure copied from Default → ${targetSession.name}`);
+    setCopying(null);
     refresh();
   }
 
@@ -97,43 +116,90 @@ function SessionManager({ schoolId, sessions, activeSessionId, onSwitchSession, 
         sessions.map((s) => {
           const isActive  = s.id === activeSessionId;
           const isDef     = s.isDefault;
+          const isCopying = copying === s.id;
           return (
             <div key={s.id} style={{
-              display: "flex", alignItems: "center", gap: 10,
-              padding: "10px 12px", borderRadius: 10, marginBottom: 8,
+              borderRadius: 10, marginBottom: 8,
               background: isActive ? "var(--primary-light)" : "var(--bg)",
               border: `1.5px solid ${isActive ? "var(--primary)" : "var(--border)"}`,
+              overflow: "hidden",
             }}>
-              <div style={{ flex: 1 }}>
-                <div className="font-bold" style={{ fontSize: 14, color: isActive ? "var(--primary)" : "var(--text)" }}>
-                  {s.name}
-                  {isDef && (
-                    <span style={{ marginLeft: 6, fontSize: 10, background: "#e8f5e9", color: "#2e7d32", borderRadius: 6, padding: "2px 7px", fontWeight: 700 }}>
-                      DEFAULT
-                    </span>
+              {/* Main row */}
+              <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px" }}>
+                <div style={{ flex: 1 }}>
+                  <div className="font-bold" style={{ fontSize: 14, color: isActive ? "var(--primary)" : "var(--text)" }}>
+                    {s.name}
+                    {isDef && (
+                      <span style={{ marginLeft: 6, fontSize: 10, background: "#e8f5e9", color: "#2e7d32", borderRadius: 6, padding: "2px 7px", fontWeight: 700 }}>
+                        DEFAULT
+                      </span>
+                    )}
+                    {isActive && (
+                      <span style={{ marginLeft: 6, fontSize: 11, background: "var(--primary)", color: "#fff", borderRadius: 6, padding: "2px 7px" }}>
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-muted" style={{ marginTop: 2 }}>
+                    {isDef
+                      ? "Original school data — always available"
+                      : s.startDate ? `${DB.fmtDate(s.startDate)} → ${DB.fmtDate(s.endDate)}` : ""}
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  {!isActive && (
+                    <button className="btn btn-outline btn-xs" onClick={() => onSwitchSession(s.id)}>
+                      Switch
+                    </button>
                   )}
-                  {isActive && (
-                    <span style={{ marginLeft: 6, fontSize: 11, background: "var(--primary)", color: "#fff", borderRadius: 6, padding: "2px 7px" }}>
-                      Active
-                    </span>
+                  {/* Copy from Default — only for non-default sessions */}
+                  {!isDef && defaultSession && (
+                    <button
+                      className="btn btn-outline btn-xs"
+                      title="Copy classes, students, staff & fee structure from Default session"
+                      onClick={() => setCopying(isCopying ? null : s.id)}
+                      style={{ color: "var(--primary)", borderColor: "var(--primary)" }}
+                    >
+                      ⎘ Copy
+                    </button>
+                  )}
+                  {!isDef && (
+                    <button className="btn btn-danger btn-xs" onClick={() => deleteSession(s)}>Del</button>
                   )}
                 </div>
-                <div className="text-xs text-muted" style={{ marginTop: 2 }}>
-                  {isDef
-                    ? "Original school data — always available"
-                    : s.startDate ? `${DB.fmtDate(s.startDate)} → ${DB.fmtDate(s.endDate)}` : ""}
+              </div>
+
+              {/* Inline copy-from-default confirmation panel */}
+              {isCopying && (
+                <div style={{
+                  borderTop: "1px solid var(--border)",
+                  background: "var(--primary-light)",
+                  padding: "10px 12px",
+                }}>
+                  <div className="text-sm font-bold" style={{ color: "var(--primary)", marginBottom: 4 }}>
+                    Copy from Default session?
+                  </div>
+                  <div className="text-xs text-muted" style={{ marginBottom: 10, lineHeight: 1.5 }}>
+                    This will <b>overwrite</b> classes, students, staff and fee structure in <b>{s.name}</b> with data from the Default session. Payments, attendance and marks are not affected.
+                  </div>
+                  <div className="flex gap-8">
+                    <button
+                      className="btn btn-primary btn-sm"
+                      style={{ flex: 1 }}
+                      onClick={() => copyFromDefault(s)}
+                    >
+                      Yes, Copy
+                    </button>
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      style={{ flex: 1 }}
+                      onClick={() => setCopying(null)}
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </div>
-              </div>
-              <div style={{ display: "flex", gap: 6 }}>
-                {!isActive && (
-                  <button className="btn btn-outline btn-xs" onClick={() => onSwitchSession(s.id)}>
-                    Switch
-                  </button>
-                )}
-                {!isDef && (
-                  <button className="btn btn-danger btn-xs" onClick={() => deleteSession(s)}>Del</button>
-                )}
-              </div>
+              )}
             </div>
           );
         })
@@ -172,23 +238,61 @@ function SessionManager({ schoolId, sessions, activeSessionId, onSwitchSession, 
    BACKUP CARD
 ───────────────────────────────────────────── */
 function BackupCard({ toast, logout }) {
-  const [exporting, setExporting] = useState(false);
-  const [importing, setImporting] = useState(false);
+  const [exporting,   setExporting]   = useState(false);
+  const [importing,   setImporting]   = useState(false);
+  const [autoEnabled, setAutoEnabled] = useState(isAutoBackupEnabled);
+  const [driveOn,     setDriveOn]     = useState(isDriveBackupEnabled);
+  const [driveConn,   setDriveConn]   = useState(isGDriveConnected);
+  const [connecting,  setConnecting]  = useState(false);
   const fileRef = useRef(null);
 
-  const filename = `schoolmanager_backup_${DB.today()}.json`;
+  const filename    = `schoolmanager_backup_${DB.today()}.json`;
+  const lastBackup  = getLastBackupDate();
 
+  // Persist toggle changes
+  function toggleAuto(val) {
+    setAutoBackupEnabled(val);
+    setAutoEnabled(val);
+    toast(val ? "Auto-backup enabled" : "Auto-backup disabled");
+  }
+
+  function toggleDrive(val) {
+    setDriveBackupEnabled(val);
+    setDriveOn(val);
+  }
+
+  async function connectDrive() {
+    setConnecting(true);
+    try {
+      await signInWithGoogle();
+      setDriveConn(true);
+      setDriveBackupEnabled(true);
+      setDriveOn(true);
+      toast("Google Drive connected ✓");
+    } catch (err) {
+      toast("Drive connection failed: " + (err?.message || "Unknown error"));
+    } finally {
+      setConnecting(false);
+    }
+  }
+
+  function disconnectDrive() {
+    disconnectGDrive();
+    setDriveConn(false);
+    setDriveOn(false);
+    setDriveBackupEnabled(false);
+    toast("Google Drive disconnected");
+  }
+
+  // ── Manual export ──────────────────────────────────────────
   async function handleExport() {
     setExporting(true);
     try {
       const json = JSON.stringify(DB.exportBackup(), null, 2);
 
-      // 1. Try writing to Documents folder (shows in device Files app)
       const { saved, path } = await writeToDownloads(filename, json);
-
       if (saved) {
         toast(`✓ Saved to Documents: ${filename}`);
-        // Also offer share so user can move it anywhere
         try {
           const canShare = await Share.canShare();
           if (canShare?.value) {
@@ -198,17 +302,14 @@ function BackupCard({ toast, logout }) {
               dialogTitle: "Share or save backup",
             });
           }
-        } catch {
-          // share is optional — ignore if it fails
-        }
+        } catch { /* share is optional */ }
         return;
       }
 
-      // 2. Fallback: share sheet (user picks where to save — Drive, Files, WhatsApp…)
       const shared = await shareFile(filename, json);
       if (shared) return;
 
-      // 3. Final fallback: browser download (works on desktop/web)
+      // Browser fallback
       const blob = new Blob([json], { type: "application/json" });
       const url  = URL.createObjectURL(blob);
       const a    = document.createElement("a");
@@ -226,20 +327,14 @@ function BackupCard({ toast, logout }) {
     }
   }
 
-  function handleImportClick() {
-    fileRef.current?.click();
-  }
+  // ── Import ─────────────────────────────────────────────────
+  function handleImportClick() { fileRef.current?.click(); }
 
   function handleFileChange(e) {
     const file = e.target.files?.[0];
     if (!file) return;
-    // Reset input so same file can be picked again
     e.target.value = "";
-
-    if (!window.confirm(
-      "This will OVERWRITE all current data with the backup.\n\nAre you sure?",
-    )) return;
-
+    if (!window.confirm("This will OVERWRITE all current data with the backup.\n\nAre you sure?")) return;
     setImporting(true);
     const reader = new FileReader();
     reader.onload = (ev) => {
@@ -254,32 +349,98 @@ function BackupCard({ toast, logout }) {
         setImporting(false);
       }
     };
-    reader.onerror = () => {
-      toast("Could not read file");
-      setImporting(false);
-    };
+    reader.onerror = () => { toast("Could not read file"); setImporting(false); };
     reader.readAsText(file);
   }
 
   return (
     <div className="card">
-      <div className="font-bold mb-8">Data Backup & Restore</div>
-      <div className="text-xs text-muted mb-8" style={{ lineHeight: 1.6 }}>
-        Backup saves all schools, students, fees, attendance and marks to a JSON file.
-        Keep it safe — you can restore it anytime.
+      <div className="font-bold mb-8">Data Backup &amp; Restore</div>
+
+      {/* ── Auto-backup toggle ── */}
+      <div className="backup-toggle-row">
+        <div>
+          <div className="text-sm font-bold">Auto Backup</div>
+          <div className="text-xs text-muted">
+            Saves a backup every day automatically
+          </div>
+          {lastBackup && (
+            <div className="text-xs" style={{ color: "var(--success)", marginTop: 3 }}>
+              Last backup: {DB.fmtDate(lastBackup)}
+            </div>
+          )}
+        </div>
+        <label className="toggle-switch">
+          <input
+            type="checkbox"
+            checked={autoEnabled}
+            onChange={(e) => toggleAuto(e.target.checked)}
+          />
+          <span className="toggle-slider" />
+        </label>
       </div>
 
-      {/* Export */}
+      {/* ── Google Drive section (shown when auto-backup is on) ── */}
+      {autoEnabled && (
+        <div className="backup-drive-section">
+          <div className="backup-toggle-row" style={{ marginBottom: 0 }}>
+            <div>
+              <div className="text-sm font-bold">Google Drive Backup</div>
+              <div className="text-xs text-muted">
+                {driveConn
+                  ? "Connected — backups saved to \"School Manager Backups\" folder"
+                  : "Also save to your Google Drive"}
+              </div>
+            </div>
+            {driveConn && (
+              <label className="toggle-switch">
+                <input
+                  type="checkbox"
+                  checked={driveOn}
+                  onChange={(e) => toggleDrive(e.target.checked)}
+                />
+                <span className="toggle-slider" />
+              </label>
+            )}
+          </div>
+
+          {!driveConn ? (
+            <button
+              className="btn btn-outline btn-sm"
+              style={{ marginTop: 10 }}
+              onClick={connectDrive}
+              disabled={connecting}
+            >
+              {connecting ? "Connecting…" : "🔗 Connect Google Drive"}
+            </button>
+          ) : (
+            <button
+              className="btn btn-ghost btn-sm"
+              style={{ marginTop: 8, color: "var(--danger)" }}
+              onClick={disconnectDrive}
+            >
+              Disconnect Drive
+            </button>
+          )}
+        </div>
+      )}
+
+      <div style={{ height: 1, background: "var(--border)", margin: "14px 0" }} />
+
+      {/* ── Manual export ── */}
+      <div className="text-xs text-muted mb-8" style={{ lineHeight: 1.6 }}>
+        Manual backup saves all data to a JSON file you can store anywhere.
+      </div>
       <button
         className="btn btn-primary"
         onClick={handleExport}
         disabled={exporting}
         style={{ marginBottom: 10 }}
       >
-        {exporting ? "Saving…" : "⬇  Export Backup"}
+        {exporting ? "Saving…" : "⬇  Export Backup Now"}
       </button>
 
-      {/* Import */}
+      {/* ── Import ── */}
       <button
         className="btn btn-outline"
         onClick={handleImportClick}
@@ -287,8 +448,6 @@ function BackupCard({ toast, logout }) {
       >
         {importing ? "Restoring…" : "⬆  Import / Restore Backup"}
       </button>
-
-      {/* Hidden file input */}
       <input
         ref={fileRef}
         type="file"
@@ -298,8 +457,8 @@ function BackupCard({ toast, logout }) {
       />
 
       <div className="text-xs text-muted" style={{ marginTop: 10, lineHeight: 1.5 }}>
-        Tip: Export saves to the device Documents folder. You can also share it to
-        Google Drive, WhatsApp, email, etc. via the share sheet.
+        Tip: Auto-backup saves to the device Documents folder daily.
+        Enable Google Drive to also sync to the cloud automatically.
       </div>
     </div>
   );
@@ -402,7 +561,7 @@ export function SettingsPage({
 
       <div className="card text-center text-muted">
         <div className="text-sm">School Manager v1.0</div>
-        <div className="text-xs mt-8">Fully Offline · React + Capacitor</div>
+        <div className="text-xs mt-8">Fully Offline</div>
       </div>
     </>
   );

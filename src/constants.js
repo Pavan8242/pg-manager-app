@@ -1,5 +1,21 @@
 export const RUPEE = "\u20B9";
 
+// ─── Licensing ────────────────────────────────────────────────────────────
+// Replace this URL with your Cloudflare Worker URL after deploy.
+// Format: https://school-manager-license.<your-subdomain>.workers.dev/activate
+// During local dev with `wrangler dev`, use: http://localhost:8787/activate
+export const ACTIVATION_URL =
+  "https://school-manager-license.pavan-school-manager.workers.dev/activate";
+
+// ─── Google Drive Backup ───────────────────────────────────────────────────
+// Replace with your OAuth 2.0 Client ID from Google Cloud Console.
+// See: console.cloud.google.com → APIs & Services → Credentials
+export const GOOGLE_CLIENT_ID = "449328463413-v1qq7bfivi4u9r1ntq9rjggcs6iqp55e.apps.googleusercontent.com";
+
+// ─── Support Contact ───────────────────────────────────────────────────────
+// Your WhatsApp number in international format (no + or spaces)
+export const SUPPORT_WHATSAPP = "917981673320";
+
 export const PAGES = [
   "dashboard",
   "classes",
@@ -50,8 +66,26 @@ export const EXPENSE_CATEGORIES = [
   "Library",
   "Uniform",
   "Donation",
-  "Other Income",
   "Miscellaneous",
+];
+
+export const INCOME_CATEGORIES = [
+  "Tuition Fee",
+  "Admission Fee",
+  "Re-Admission Fee",
+  "Transport Fee",
+  "Exam Fee",
+  "Library Fee",
+  "Uniform Fee",
+  "Development Fee",
+  "Annual Charges",
+  "Activity Fee",
+  "Sports Fee",
+  "Computer Lab Fee",
+  "Government Grant",
+  "Donation Received",
+  "Rental Income",
+  "Miscellaneous Income",
 ];
 
 export const PAYMENT_MODES = ["Cash", "UPI", "Bank Transfer", "Cheque", "Card"];
@@ -121,6 +155,24 @@ export const VENDOR_SUGGESTIONS = [
   "Transport Agency", "Furniture Shop", "Electronic Store",
   "Maintenance Contractor", "Cleaning Agency",
   "Canteen Vendor", "Sports Supplier",
+];
+
+export const INCOME_TITLE_SUGGESTIONS = [
+  "Tuition Fee Collection",
+  "Admission Fee",
+  "Re-Admission Fee",
+  "Transport Fee Collection",
+  "Exam Fee Collection",
+  "Annual Day Charges",
+  "Sports Fee Collection",
+  "Computer Lab Fee",
+  "Library Fee Collection",
+  "Uniform Fee Collection",
+  "Development Fee",
+  "Government Grant",
+  "Donation Received",
+  "Rental Income",
+  "Miscellaneous Receipt",
 ];
 
 export const EXPENSE_TITLE_SUGGESTIONS = [

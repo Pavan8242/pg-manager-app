@@ -1,0 +1,23 @@
+name = "school-manager-license"
+main = "src/index.js"
+compatibility_date = "2024-01-01"
+
+# ── KV Namespace ──────────────────────────────────────────────────────────────
+# After running `wrangler kv namespace create LICENSE_KEYS`,
+# paste the returned id below.
+# Then run `wrangler kv namespace create LICENSE_KEYS --preview` for local dev
+# and paste that id as preview_id.
+
+[[kv_namespaces]]
+binding     = "LICENSE_KEYS"
+id          = "816aae5e45634a47971e87f0614c8391"
+preview_id  = "a13a8f8fb01e4b6ab64bd62be8b69e81"
+
+# ── Environment variables ─────────────────────────────────────────────────────
+# JWT_SECRET is set as a secret (not here) via:
+#   wrangler secret put JWT_SECRET
+# Never put the actual secret value in this file.
+
+# ── Local dev ─────────────────────────────────────────────────────────────────
+[dev]
+port = 8787

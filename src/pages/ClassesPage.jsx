@@ -44,21 +44,8 @@ function ClassTabs({ classes, activeIdx, onChange }) {
 /* ─────────────────────────────────────────────
    CLASS LIST VIEW  — shows all class cards
 ───────────────────────────────────────────── */
-function ClassListView({ tick, refresh, toast, openSheet, askConfirm, onEnterClass }) {
+function ClassListView({ tick, openSheet, onEnterClass }) {
   const classes = useMemo(() => DB.getClasses(), [tick]);
-
-  function remove(id) {
-    const cls = DB.getClassById(id);
-    askConfirm(
-      "Delete Class",
-      `Delete "${cls.displayName}"? All students, fees and exams in this class will also be removed.`,
-      () => {
-        DB.deleteClass(id);
-        toast("Class deleted");
-        refresh();
-      },
-    );
-  }
 
   return (
     <>
@@ -97,16 +84,14 @@ function ClassListView({ tick, refresh, toast, openSheet, askConfirm, onEnterCla
               </div>
               <div className="class-card-actions" onClick={(e) => e.stopPropagation()}>
                 <button
-                  className="btn btn-outline btn-xs"
+                  className="icon-btn"
+                  title="Edit class"
                   onClick={() => openSheet({ type: "class", item: cls })}
                 >
-                  Edit
-                </button>
-                <button
-                  className="btn btn-danger btn-xs"
-                  onClick={() => remove(cls.id)}
-                >
-                  Delete
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                    <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                  </svg>
                 </button>
                 <span className="class-card-arrow">›</span>
               </div>
@@ -151,19 +136,6 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
         (s.pen || "").includes(q),
     );
   }, [allStudents, search]);
-
-  function remove(id) {
-    const s = DB.getStudentById(id);
-    askConfirm(
-      "Delete Student",
-      `Delete ${s.name}? All their fees and marks will also be removed.`,
-      () => {
-        DB.deleteStudent(id);
-        toast("Student deleted");
-        refresh();
-      },
-    );
-  }
 
   function goClass(delta) {
     const next = activeIdx + delta;
@@ -239,10 +211,14 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
       {/* Edit class shortcut */}
       <div className="class-detail-actions">
         <button
-          className="btn btn-outline btn-xs"
+          className="icon-btn"
+          title="Edit class"
           onClick={() => openSheet({ type: "class", item: cls })}
         >
-          Edit Class
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+            <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+          </svg>
         </button>
       </div>
 
@@ -272,6 +248,7 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
         students.map((s) => (
           <ListItem
             key={s.id}
+            onClick={() => openSheet({ type: "studentProfile", item: s })}
             avatar={
               s.photo ? <img src={s.photo} alt="" /> : s.name.charAt(0).toUpperCase()
             }
@@ -279,26 +256,16 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
             sub={`${s.rollNo ? "Roll " + s.rollNo : "No roll no."}${s.pen ? " · PEN " + s.pen : ""}`}
             extra={`📱 ${s.fatherMobile || s.motherMobile || s.guardianMobile || "—"}${s.fatherName ? " · " + s.fatherName : s.motherName ? " · " + s.motherName : s.guardianName ? " · " + s.guardianName : ""}`}
             actions={
-              <>
-                <button
-                  className="btn btn-outline btn-xs"
-                  onClick={() => openSheet({ type: "studentProfile", item: s })}
-                >
-                  View
-                </button>
-                <button
-                  className="btn btn-ghost btn-xs"
-                  onClick={() => openSheet({ type: "student", item: s })}
-                >
-                  Edit
-                </button>
-                <button
-                  className="btn btn-danger btn-xs"
-                  onClick={() => remove(s.id)}
-                >
-                  ✕
-                </button>
-              </>
+              <button
+                className="icon-btn"
+                title="Edit student"
+                onClick={() => openSheet({ type: "student", item: s })}
+              >
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
+                  <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
+                </svg>
+              </button>
             }
           />
         ))
@@ -355,10 +322,7 @@ export function ClassesPage({ tick, refresh, toast, openSheet, askConfirm }) {
   return (
     <ClassListView
       tick={tick}
-      refresh={refresh}
-      toast={toast}
       openSheet={openSheet}
-      askConfirm={askConfirm}
       onEnterClass={(cls) => setActiveClass(cls)}
     />
   );
