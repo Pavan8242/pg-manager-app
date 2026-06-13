@@ -1,50 +1,255 @@
 /**
- * School Manager — License Activation Worker
+ * School Manager — License Activation + Push Notification Worker
  * Cloudflare Workers + KV
  *
- * KV namespace: LICENSE_KEYS
- *   Key:   license key string  e.g. "SM25-ABCD-1234-WXYZ"
- *   Value: JSON string of the license object
+ * KV namespaces:
+ *   LICENSE_KEYS  — license key records
+ *   FCM_TOKENS    — FCM device tokens keyed by licenseKey
  *
  * Endpoints:
- *   POST /activate   { licenseKey, deviceId? }  → { token } or { error }
- *   GET  /health     → { ok: true }
+ *   POST /activate        { licenseKey, deviceId? }  → { token } or { error }
+ *   POST /register-token  { fcmToken, licenseKey? }  → { ok } or { error }
+ *   GET  /health          → { ok: true }
  *
- * Environment variables (set in Cloudflare Dashboard → Workers → Settings → Variables):
- *   JWT_SECRET   — any long random string, kept secret
+ * Cron triggers (set in wrangler.toml):
+ *   "30 3 * * *"   → 9:00am IST
+ *   "30 8 * * *"   → 2:00pm IST
+ *   "30 12 * * *"  → 6:00pm IST
+ *
+ * Secrets (set via wrangler secret put):
+ *   JWT_SECRET          — signs license JWTs
+ *   FCM_SERVICE_ACCOUNT — Firebase service account JSON string
  */
 
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
+const FCM_PROJECT_ID = "school-manager-licensing";
 
-    // ── CORS headers — needed because the app is a native/local origin ──
+const REMINDERS = [
+  { title: "📋 Attendance Reminder",   body: "Mark today's attendance before the day ends!" },
+  { title: "💰 Fee Collections",       body: "Update today's fee collections and payments." },
+  { title: "📝 Exam Records",          body: "Don't forget to add today's exam scores." },
+  { title: "🔄 Student Data",          body: "Keep your student records up to date." },
+  { title: "📊 Daily Reports",         body: "Check today's summary in the Reports section." },
+  { title: "🏫 School Records",        body: "A quick reminder to update your school data today." },
+  { title: "📅 Daily Update",          body: "Have you updated today's class records?" },
+  { title: "💡 Quick Reminder",        body: "Log today's expenses and income in the app." },
+];
+
+// ─── Exports ──────────────────────────────────────────────────────────────────
+
+export default {
+  // HTTP requests
+  async fetch(request, env) {
+    const url  = new URL(request.url);
     const cors = {
       "Access-Control-Allow-Origin":  "*",
       "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
     };
 
-    // Handle preflight
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors });
     }
 
-    // ── Health check ──
     if (url.pathname === "/health" && request.method === "GET") {
       return json({ ok: true }, 200, cors);
     }
 
-    // ── Activation endpoint ──
     if (url.pathname === "/activate" && request.method === "POST") {
       return handleActivate(request, env, cors);
     }
 
+    if (url.pathname === "/register-token" && request.method === "POST") {
+      return handleRegisterToken(request, env, cors);
+    }
+
     return json({ error: "Not found" }, 404, cors);
+  },
+
+  // Cron triggers — fires 3x daily
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(sendDailyReminder(env));
   },
 };
 
-// ─────────────────────────────────────────────────────────────────────────────
+// ─── /register-token ─────────────────────────────────────────────────────────
+
+async function handleRegisterToken(request, env, cors) {
+  let body;
+  try { body = await request.json(); } catch {
+    return json({ error: "Invalid JSON" }, 400, cors);
+  }
+
+  const { fcmToken, licenseKey } = body;
+  if (!fcmToken || typeof fcmToken !== "string") {
+    return json({ error: "fcmToken is required" }, 400, cors);
+  }
+
+  // Use licenseKey as KV key if provided, otherwise use the token itself
+  const storageKey = licenseKey
+    ? `license:${licenseKey.trim().toUpperCase()}`
+    : `anon:${fcmToken.slice(-16)}`;
+
+  await env.FCM_TOKENS.put(storageKey, fcmToken);
+  return json({ ok: true }, 200, cors);
+}
+
+// ─── Cron: send daily reminder ────────────────────────────────────────────────
+
+async function sendDailyReminder(env) {
+  // Pick a random reminder message
+  const msg = REMINDERS[Math.floor(Math.random() * REMINDERS.length)];
+
+  // Get OAuth2 access token from service account
+  let accessToken;
+  try {
+    accessToken = await getAccessToken(env.FCM_SERVICE_ACCOUNT);
+  } catch (e) {
+    console.error("FCM auth failed:", e.message);
+    return;
+  }
+
+  // List all FCM tokens from KV (up to 1000)
+  const list = await env.FCM_TOKENS.list({ limit: 1000 });
+  if (!list.keys.length) {
+    console.log("No FCM tokens registered yet.");
+    return;
+  }
+
+  // Read all tokens
+  const tokenEntries = await Promise.all(
+    list.keys.map(async ({ name }) => ({
+      key:   name,
+      token: await env.FCM_TOKENS.get(name),
+    }))
+  );
+
+  const tokens = tokenEntries.filter((t) => t.token);
+
+  // Send to each token (FCM v1 doesn't support true multicast — send individually)
+  // Batch in groups of 20 concurrent requests to avoid rate limits
+  let sent = 0, failed = 0, removed = 0;
+  const BATCH = 20;
+
+  for (let i = 0; i < tokens.length; i += BATCH) {
+    const batch = tokens.slice(i, i + BATCH);
+    await Promise.all(
+      batch.map(async ({ key, token }) => {
+        const result = await sendFCMMessage(accessToken, token, msg.title, msg.body);
+        if (result === "ok") {
+          sent++;
+        } else if (result === "invalid_token") {
+          // Token is stale (app uninstalled) — remove from KV
+          await env.FCM_TOKENS.delete(key);
+          removed++;
+        } else {
+          failed++;
+        }
+      })
+    );
+  }
+
+  console.log(`FCM cron done — sent: ${sent}, failed: ${failed}, removed stale: ${removed}`);
+}
+
+// ─── FCM v1 API — send single message ────────────────────────────────────────
+
+async function sendFCMMessage(accessToken, deviceToken, title, body) {
+  const url = `https://fcm.googleapis.com/v1/projects/${FCM_PROJECT_ID}/messages:send`;
+
+  const payload = {
+    message: {
+      token: deviceToken,
+      notification: { title, body },
+      android: {
+        priority: "normal",
+        notification: {
+          sound:        "default",
+          click_action: "FLUTTER_NOTIFICATION_CLICK",
+        },
+      },
+    },
+  };
+
+  try {
+    const res = await fetch(url, {
+      method:  "POST",
+      headers: {
+        "Authorization": `Bearer ${accessToken}`,
+        "Content-Type":  "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.ok) return "ok";
+
+    const err = await res.json().catch(() => ({}));
+    // Unregistered / invalid token
+    if (err?.error?.code === 404 || err?.error?.status === "UNREGISTERED") {
+      return "invalid_token";
+    }
+    return "error";
+  } catch {
+    return "error";
+  }
+}
+
+// ─── OAuth2 access token from service account JSON ───────────────────────────
+
+async function getAccessToken(serviceAccountJson) {
+  const sa = JSON.parse(serviceAccountJson);
+
+  const now      = Math.floor(Date.now() / 1000);
+  const header   = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claimSet = b64url(JSON.stringify({
+    iss:   sa.client_email,
+    scope: "https://www.googleapis.com/auth/firebase.messaging",
+    aud:   "https://oauth2.googleapis.com/token",
+    iat:   now,
+    exp:   now + 3600,
+  }));
+
+  const signingInput = `${header}.${claimSet}`;
+
+  // Import the RSA private key
+  const pemContents = sa.private_key
+    .replace("-----BEGIN PRIVATE KEY-----", "")
+    .replace("-----END PRIVATE KEY-----", "")
+    .replace(/\s/g, "");
+
+  const keyBuffer = Uint8Array.from(atob(pemContents), (c) => c.charCodeAt(0));
+
+  const cryptoKey = await crypto.subtle.importKey(
+    "pkcs8",
+    keyBuffer,
+    { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+
+  const sigBuffer = await crypto.subtle.sign(
+    "RSASSA-PKCS1-v1_5",
+    cryptoKey,
+    new TextEncoder().encode(signingInput)
+  );
+
+  const jwt = `${signingInput}.${b64urlBuffer(sigBuffer)}`;
+
+  // Exchange JWT for access token
+  const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body:   `grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Ajwt-bearer&assertion=${jwt}`,
+  });
+
+  const tokenData = await tokenRes.json();
+  if (!tokenData.access_token) {
+    throw new Error(`OAuth2 failed: ${JSON.stringify(tokenData)}`);
+  }
+  return tokenData.access_token;
+}
+
+// ─── /activate (unchanged) ────────────────────────────────────────────────────
+
 async function handleActivate(request, env, cors) {
   let body;
   try {
@@ -60,8 +265,6 @@ async function handleActivate(request, env, cors) {
   }
 
   const key = licenseKey.trim().toUpperCase();
-
-  // ── Read from KV ──
   const raw = await env.LICENSE_KEYS.get(key);
   if (!raw) {
     return json({ error: "Invalid license key" }, 404, cors);
@@ -74,7 +277,6 @@ async function handleActivate(request, env, cors) {
     return json({ error: "Corrupted license data. Contact support." }, 500, cors);
   }
 
-  // ── Already activated on a different device ──
   if (license.used && license.deviceId && deviceId && license.deviceId !== deviceId) {
     return json(
       { error: "This key is already activated on another device. Contact support." },
@@ -83,19 +285,17 @@ async function handleActivate(request, env, cors) {
     );
   }
 
-  // ── Already activated on same device — re-issue token (handles reinstalls) ──
   if (license.used && (!license.deviceId || license.deviceId === deviceId)) {
     const token = await signToken(license, key, env.JWT_SECRET);
     return json({ token }, 200, cors);
   }
 
-  // ── Fresh activation ──
-  const today    = new Date();
-  const expiry   = new Date(today);
+  const today  = new Date();
+  const expiry = new Date(today);
   expiry.setDate(expiry.getDate() + (license.durationDays || 365));
 
-  const activatedAt  = today.toISOString().split("T")[0];   // YYYY-MM-DD
-  const expiresAtStr = expiry.toISOString().split("T")[0];  // YYYY-MM-DD
+  const activatedAt  = today.toISOString().split("T")[0];
+  const expiresAtStr = expiry.toISOString().split("T")[0];
 
   const updated = {
     ...license,
@@ -105,29 +305,22 @@ async function handleActivate(request, env, cors) {
     deviceId:    deviceId || null,
   };
 
-  // Write back to KV
   await env.LICENSE_KEYS.put(key, JSON.stringify(updated));
-
   const token = await signToken(updated, key, env.JWT_SECRET);
   return json({ token }, 200, cors);
 }
 
-// ─── JWT helpers (Web Crypto API — no npm packages needed) ───────────────────
+// ─── JWT helpers ──────────────────────────────────────────────────────────────
 
-/**
- * Signs a JWT using HMAC-SHA256 (HS256).
- * Works natively in Cloudflare Workers — no dependencies.
- */
 async function signToken(license, key, secret) {
   const header  = b64url(JSON.stringify({ alg: "HS256", typ: "JWT" }));
   const payload = b64url(
     JSON.stringify({
       schoolName:  license.schoolName,
       licenseKey:  key,
-      plan:        license.plan  || "annual",
+      plan:        license.plan || "annual",
       activatedAt: license.activatedAt,
       expiresAt:   license.expiresAt,
-      // Standard JWT exp claim (Unix timestamp)
       exp: Math.floor(new Date(license.expiresAt).getTime() / 1000),
       iat: Math.floor(Date.now() / 1000),
     })
@@ -142,32 +335,26 @@ async function signToken(license, key, secret) {
     ["sign"]
   );
   const sigBuffer = await crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(data));
-  const sig       = b64urlBuffer(sigBuffer);
-
-  return `${data}.${sig}`;
+  return `${data}.${b64urlBuffer(sigBuffer)}`;
 }
+
+// ─── Encoding helpers ─────────────────────────────────────────────────────────
 
 function b64url(str) {
   return btoa(unescape(encodeURIComponent(str)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 function b64urlBuffer(buffer) {
   return btoa(String.fromCharCode(...new Uint8Array(buffer)))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
 // ─── Response helper ──────────────────────────────────────────────────────────
+
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: {
-      "Content-Type": "application/json",
-      ...extraHeaders,
-    },
+    headers: { "Content-Type": "application/json", ...extraHeaders },
   });
 }

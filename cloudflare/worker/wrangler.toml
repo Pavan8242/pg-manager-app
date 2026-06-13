@@ -2,21 +2,36 @@ name = "school-manager-license"
 main = "src/index.js"
 compatibility_date = "2024-01-01"
 
-# ── KV Namespace ──────────────────────────────────────────────────────────────
-# After running `wrangler kv namespace create LICENSE_KEYS`,
-# paste the returned id below.
-# Then run `wrangler kv namespace create LICENSE_KEYS --preview` for local dev
-# and paste that id as preview_id.
+# ── KV Namespaces ─────────────────────────────────────────────────────────────
 
 [[kv_namespaces]]
 binding     = "LICENSE_KEYS"
 id          = "816aae5e45634a47971e87f0614c8391"
 preview_id  = "a13a8f8fb01e4b6ab64bd62be8b69e81"
 
-# ── Environment variables ─────────────────────────────────────────────────────
-# JWT_SECRET is set as a secret (not here) via:
-#   wrangler secret put JWT_SECRET
-# Never put the actual secret value in this file.
+# FCM_TOKENS — stores FCM device tokens for push notifications
+# Run these to create:
+#   npx wrangler kv namespace create FCM_TOKENS
+#   npx wrangler kv namespace create FCM_TOKENS --preview
+# Then paste the returned IDs below.
+[[kv_namespaces]]
+binding     = "FCM_TOKENS"
+id          = "09a711e3f7044465a2e4f4b2b0cfc509"
+preview_id  = "76bbe22e9af94b118766e46a46945edd"
+
+# ── Cron Triggers — Daily Reminders ──────────────────────────────────────────
+# Times in UTC (IST = UTC + 5:30)
+[triggers]
+crons = [
+  "30 3 * * *",    # 9:00am IST
+  "30 8 * * *",    # 2:00pm IST
+  "30 12 * * *",   # 6:00pm IST
+]
+
+# ── Secrets (never put values here) ──────────────────────────────────────────
+# Set via:
+#   npx wrangler secret put JWT_SECRET
+#   npx wrangler secret put FCM_SERVICE_ACCOUNT
 
 # ── Local dev ─────────────────────────────────────────────────────────────────
 [dev]

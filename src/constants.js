@@ -7,6 +7,9 @@ export const RUPEE = "\u20B9";
 export const ACTIVATION_URL =
   "https://school-manager-license.pavan-school-manager.workers.dev/activate";
 
+export const REGISTER_TOKEN_URL =
+  "https://school-manager-license.pavan-school-manager.workers.dev/register-token";
+
 // ─── Google Drive Backup ───────────────────────────────────────────────────
 // Replace with your OAuth 2.0 Client ID from Google Cloud Console.
 // See: console.cloud.google.com → APIs & Services → Credentials
