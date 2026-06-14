@@ -1,18 +1,18 @@
 import React from "react";
 import {
-  UsersIcon,
-  UserIcon,
-  SettingsIcon,
   CloseIcon,
   LogoutIcon,
-  RupeeIcon,
-  ExpenseIcon,
-  HomeIcon,
-  ClassesIcon,
-  AttendanceIcon,
-  ExamsIcon,
-  ReportsIcon,
-  HolidayIcon,
+  HomeModuleIcon,
+  ClassesModuleIcon,
+  StaffModuleIcon,
+  FeesModuleIcon,
+  ExpensesModuleIcon,
+  AttendanceModuleIcon,
+  ExamsModuleIcon,
+  ReportsModuleIcon,
+  HolidaysModuleIcon,
+  SettingsModuleIcon,
+  StudentsModuleIcon,
 } from "./Icons.jsx";
 
 const DRAWER_ITEMS = [
@@ -28,20 +28,21 @@ const DRAWER_ITEMS = [
   { id: "settings",  label: "Settings",          icon: "settings" },
 ];
 
-export function DrawerIcon({ name }) {
+// Colorful module icons — used in both the drawer and dashboard cards
+export function DrawerIcon({ name, size = 20 }) {
   switch (name) {
-    case "home":       return <HomeIcon size={20} />;
-    case "classes":    return <ClassesIcon size={20} />;
-    case "students":   return <UsersIcon size={20} />;
-    case "staff":      return <UserIcon size={20} />;
-    case "fees":       return <RupeeIcon size={20} />;
-    case "expenses":   return <ExpenseIcon size={20} />;
-    case "attendance": return <AttendanceIcon size={20} />;
-    case "exams":      return <ExamsIcon size={20} />;
-    case "reports":    return <ReportsIcon size={20} />;
-    case "holidays":   return <HolidayIcon size={20} />;
-    case "settings":   return <SettingsIcon size={20} />;
-    default:           return <HomeIcon size={20} />;
+    case "home":       return <HomeModuleIcon size={size} />;
+    case "classes":    return <ClassesModuleIcon size={size} />;
+    case "students":   return <StudentsModuleIcon size={size} />;
+    case "staff":      return <StaffModuleIcon size={size} />;
+    case "fees":       return <FeesModuleIcon size={size} />;
+    case "expenses":   return <ExpensesModuleIcon size={size} />;
+    case "attendance": return <AttendanceModuleIcon size={size} />;
+    case "exams":      return <ExamsModuleIcon size={size} />;
+    case "reports":    return <ReportsModuleIcon size={size} />;
+    case "holidays":   return <HolidaysModuleIcon size={size} />;
+    case "settings":   return <SettingsModuleIcon size={size} />;
+    default:           return <HomeModuleIcon size={size} />;
   }
 }
 

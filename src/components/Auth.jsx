@@ -62,7 +62,9 @@ function OnboardingWizard({ school, onDone }) {
 
         {step === 1 && (
           <>
-            <div className="onboarding-icon">🏫</div>
+            <div className="onboarding-icon">
+              <img src="/img/logo.png" alt="School Manager" style={{ width: 56, height: 56, objectFit: "contain", borderRadius: 14 }} />
+            </div>
             <div className="onboarding-title">Welcome, {school.name}!</div>
             <div className="onboarding-sub">Let's set up your first class to get started.</div>
             <Input label="Class Name *" value={className} onChange={setClassName} placeholder="e.g. Class 1" />
@@ -235,7 +237,9 @@ export function AuthScreen({ view, setView, onLogin, toast }) {
         />
       )}
 
-      <div className="login-logo">🏫</div>
+      <div className="login-logo">
+        <img src="/img/logo.png" alt="School Manager" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+      </div>
       <div className="login-title">School Manager</div>
       <div className="login-sub">Fully offline • Secure • Fast</div>
 

@@ -206,38 +206,42 @@ export function App() {
         onSwitchSession={switchSession}
       />
       <main className="page-content">
-        <div key={page} className="page-slide">
-          {page === "dashboard" && (
-            <Dashboard setPage={navigateTo} school={school} licenseStatus={checkLicense()} />
-          )}
-          {page === "classes" && <ClassesPage {...pageProps} />}
-          {page === "staff" && <StaffPage {...pageProps} />}
-          {page === "fees" && <FeesPage {...pageProps} school={school} />}
-          {page === "expenses" && <ExpensesPage {...pageProps} />}
-          {page === "attendance" && (
-            <AttendancePage tick={tick} refresh={refresh} toast={notify} />
-          )}
-          {page === "exams" && <ExamsPage {...pageProps} />}
-          {page === "reports" && (
-            <ReportsPage tick={tick} toast={notify} school={school} />
-          )}
-          {page === "holidays" && (
-            <HolidaysPage {...pageProps} />
-          )}
-          {page === "settings" && (
-            <SettingsPage
-              school={school}
-              updateSchool={updateSchool}
-              toast={notify}
-              logout={logout}
-              sessions={sessions}
-              activeSessionId={activeSession}
-              onSwitchSession={switchSession}
-              schoolId={school.id}
-              refresh={refresh}
-            />
-          )}
+        {/* Dashboard stays mounted permanently — prevents logo re-decode corruption */}
+        <div className={`page-slide${page === "dashboard" ? " page-active" : " page-hidden"}`}>
+          <Dashboard setPage={navigateTo} school={school} licenseStatus={checkLicense()} />
         </div>
+
+        {page !== "dashboard" && (
+          <div key={page} className="page-slide page-active">
+            {page === "classes" && <ClassesPage {...pageProps} />}
+            {page === "staff" && <StaffPage {...pageProps} />}
+            {page === "fees" && <FeesPage {...pageProps} school={school} />}
+            {page === "expenses" && <ExpensesPage {...pageProps} />}
+            {page === "attendance" && (
+              <AttendancePage tick={tick} refresh={refresh} toast={notify} />
+            )}
+            {page === "exams" && <ExamsPage {...pageProps} />}
+            {page === "reports" && (
+              <ReportsPage tick={tick} toast={notify} school={school} />
+            )}
+            {page === "holidays" && (
+              <HolidaysPage {...pageProps} />
+            )}
+            {page === "settings" && (
+              <SettingsPage
+                school={school}
+                updateSchool={updateSchool}
+                toast={notify}
+                logout={logout}
+                sessions={sessions}
+                activeSessionId={activeSession}
+                onSwitchSession={switchSession}
+                schoolId={school.id}
+                refresh={refresh}
+              />
+            )}
+          </div>
+        )}
       </main>
       {drawer && (
         <SideDrawer

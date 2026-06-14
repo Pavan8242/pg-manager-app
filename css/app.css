@@ -101,9 +101,13 @@ a {
   }
 }
 .login-logo {
-  font-size: 60px;
-  margin-bottom: 6px;
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+  overflow: hidden;
+  margin-bottom: 10px;
   animation: popIn 0.4s ease;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.2);
 }
 .login-title {
   color: #fff;
@@ -196,7 +200,10 @@ a {
 .topbar-logo-wrap img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  /* prevent GPU layer corruption during page transitions */
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 .topbar-title-wrap {
   flex: 1;
@@ -1460,8 +1467,11 @@ textarea.form-control {
 .welcome-logo img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   border-radius: 10px;
+  /* prevent GPU layer corruption during page-slide animation */
+  transform: translateZ(0);
+  backface-visibility: hidden;
 }
 .welcome-name {
   font-size: 24px;
@@ -1500,57 +1510,23 @@ textarea.form-control {
 .qa-icon-wrap {
   width: 58px;
   height: 58px;
-  border-radius: 16px;
-  background: var(--primary-light);
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
+/* svg fallback sizing — not used with new colorful icons but kept safe */
 .qa-icon-wrap svg {
-  width: 28px;
-  height: 28px;
-  stroke: var(--primary);
-  fill: none;
-  stroke-width: 1.8;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+  width: 48px;
+  height: 48px;
 }
-.qa-icon-wrap.green {
-  background: var(--success-light);
-}
-.qa-icon-wrap.green svg {
-  stroke: var(--success);
-}
-.qa-icon-wrap.orange {
-  background: var(--warning-light);
-}
-.qa-icon-wrap.orange svg {
-  stroke: var(--warning);
-}
-.qa-icon-wrap.red {
-  background: var(--danger-light);
-}
-.qa-icon-wrap.red svg {
-  stroke: var(--danger);
-}
-.qa-icon-wrap.purple {
-  background: #ede7f6;
-}
-.qa-icon-wrap.purple svg {
-  stroke: #6a1b9a;
-}
-.qa-icon-wrap.blue {
-  background: var(--primary-light);
-}
-.qa-icon-wrap.blue svg {
-  stroke: var(--primary);
-}
-.qa-icon-wrap.gray {
-  background: #eceff1;
-}
-.qa-icon-wrap.gray svg {
-  stroke: #546e7a;
-}
+/* color variant classes — no longer applied but kept to avoid any stale class errors */
+.qa-icon-wrap.green,
+.qa-icon-wrap.orange,
+.qa-icon-wrap.red,
+.qa-icon-wrap.purple,
+.qa-icon-wrap.blue,
+.qa-icon-wrap.gray { background: transparent; }
 .qa-label {
   font-size: 14px;
   font-weight: 600;
@@ -1996,7 +1972,12 @@ textarea.form-control {
 
 .page-slide {
   animation: pageSlideIn 0.22s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
-  will-change: transform, opacity;
+}
+.page-active {
+  display: block;
+}
+.page-hidden {
+  display: none;
 }
 
 /* Disable transitions for users who prefer reduced motion */
@@ -2079,12 +2060,7 @@ textarea.form-control {
 }
 
 /* ── HOLIDAY MODULE ICON COLOR ── */
-.qa-icon-wrap.teal {
-  background: #e0f7f4;
-}
-.qa-icon-wrap.teal svg {
-  stroke: #00796b;
-}
+/* (color is now built into the SVG icon itself) */
 
 /* ── STAT CARD HOVER LIFT ── */
 .stat-card {
@@ -2589,8 +2565,16 @@ textarea.form-control {
   padding: 24px 18px 20px;
 }
 .about-logo {
-  font-size: 48px;
-  margin-bottom: 8px;
+  width: 80px;
+  height: 80px;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 0 auto 12px;
+  box-shadow: 0 4px 16px rgba(21, 101, 192, 0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
 }
 .about-app-name {
   font-size: 20px;
@@ -2632,4 +2616,70 @@ textarea.form-control {
 .about-value {
   color: var(--text);
   font-weight: 600;
+}
+
+/* ── PNG ICON SYSTEM ─────────────────────────────────────────────────────── */
+/* Module icons are now inline SVGs in Icons.jsx — PNG files no longer used  */
+
+/* drawer-icon-wrap flex centering */
+.drawer-icon-wrap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* drawer colorful SVG icons */
+.drawer-nav-item svg {
+  flex-shrink: 0;
+}
+
+
+/* ── CONTACT FORM (About Card) ───────────────────────────────────────────── */
+.contact-form-wrap {
+  width: 100%;
+  text-align: left;
+  animation: confirmSlideIn 0.2s ease forwards;
+}
+
+.contact-form-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+
+.contact-form-close {
+  background: none;
+  border: none;
+  font-size: 16px;
+  cursor: pointer;
+  color: var(--text-3);
+  padding: 2px 6px;
+  border-radius: 6px;
+  line-height: 1;
+  transition: color 0.15s ease;
+}
+.contact-form-close:hover {
+  color: var(--text);
+}
+
+.contact-field {
+  margin-bottom: 12px;
+}
+
+.contact-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.contact-success {
+  text-align: center;
+  padding: 20px 0 8px;
+  animation: confirmSlideIn 0.22s ease forwards;
 }

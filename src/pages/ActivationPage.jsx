@@ -5,7 +5,7 @@ import { ACTIVATION_URL } from "../constants.js";
 /**
  * ActivationPage
  * Shown when:
- *   - 30-day free trial has ended (reason = "trial_expired")
+ *   - 15-day free trial has ended (reason = "trial_expired")
  *   - License has expired (reason = "expired")
  *   - Token is corrupt/missing (reason = "invalid")
  */

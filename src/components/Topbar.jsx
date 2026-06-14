@@ -25,9 +25,9 @@ export function Topbar({ school, page, goBack, openMenu, sessions = [], activeSe
       ) : (
         <div className="topbar-logo-wrap">
           {school.logo ? (
-            <img src={school.logo} alt="logo" />
+            <img src={school.logo} alt="logo" decoding="async" loading="eager" />
           ) : (
-            <span style={{ fontSize: 18 }}>🏫</span>
+            <img src="/img/logo.png" alt="School Manager" decoding="async" loading="eager" />
           )}
         </div>
       )}

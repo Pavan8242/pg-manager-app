@@ -4,15 +4,15 @@ import { DrawerIcon } from "./SideDrawer.jsx";
 import { haptic } from "../utils/haptics.js";
 
 const DEFAULT_ITEMS = [
-  { id: "classes",    label: "Classes",    icon: "classes",    color: "" },
-  { id: "staff",      label: "Staff",      icon: "staff",      color: "" },
-  { id: "fees",       label: "Fees",       icon: "fees",       color: "green" },
-  { id: "expenses",   label: "Expenses",   icon: "expenses",   color: "orange" },
-  { id: "attendance", label: "Attendance", icon: "attendance", color: "" },
-  { id: "exams",      label: "Exams",      icon: "exams",      color: "purple" },
-  { id: "reports",    label: "Reports",    icon: "reports",    color: "blue" },
-  { id: "holidays",   label: "Holidays",   icon: "holidays",   color: "teal" },
-  { id: "settings",   label: "Settings",   icon: "settings",   color: "gray" },
+  { id: "classes",    label: "Classes",    icon: "classes"    },
+  { id: "staff",      label: "Staff",      icon: "staff"      },
+  { id: "fees",       label: "Fees",       icon: "fees"       },
+  { id: "expenses",   label: "Expenses",   icon: "expenses"   },
+  { id: "attendance", label: "Attendance", icon: "attendance" },
+  { id: "exams",      label: "Exams",      icon: "exams"      },
+  { id: "reports",    label: "Reports",    icon: "reports"    },
+  { id: "holidays",   label: "Holidays",   icon: "holidays"   },
+  { id: "settings",   label: "Settings",   icon: "settings"   },
 ];
 
 function getInitialItems() {
@@ -239,7 +239,12 @@ export function Dashboard({ setPage, school, licenseStatus }) {
       <div className="welcome-card">
         {school.logo && (
           <div className="welcome-logo">
-            <img src={school.logo} alt="logo" />
+            <img
+              src={school.logo}
+              alt="logo"
+              decoding="async"
+              loading="eager"
+            />
           </div>
         )}
         <div className="welcome-name">{school.name}</div>
@@ -318,7 +323,7 @@ export function Dashboard({ setPage, school, licenseStatus }) {
         onMouseUp={handleMouseUp}
         onMouseLeave={handleMouseUp}
       >
-        {items.map(({ id, label, icon, color }, idx) => {
+        {items.map(({ id, label, icon }, idx) => {
           const isLifted = draggingId === id;
           return (
             <button
@@ -331,8 +336,8 @@ export function Dashboard({ setPage, school, licenseStatus }) {
               onMouseEnter={() => handleMouseEnter(idx)}
               onClick={() => handleClick(id)}
             >
-              <div className={`qa-icon-wrap ${color}`}>
-                <DrawerIcon name={icon} />
+              <div className="qa-icon-wrap">
+                <DrawerIcon name={icon} size={48} />
               </div>
               <span className="qa-label">{label}</span>
             </button>
