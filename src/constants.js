@@ -18,6 +18,7 @@ export const GOOGLE_CLIENT_ID = "449328463413-v1qq7bfivi4u9r1ntq9rjggcs6iqp55e.a
 // ─── Support Contact ───────────────────────────────────────────────────────
 // Your WhatsApp number in international format (no + or spaces)
 export const SUPPORT_WHATSAPP = "917981673320";
+export const SUPPORT_EMAIL    = "schoolmanagersupport@gmail.com";
 
 export const PAGES = [
   "dashboard",

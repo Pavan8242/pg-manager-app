@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { DB } from "../db.js";
 import { DrawerIcon } from "./SideDrawer.jsx";
+import { haptic } from "../utils/haptics.js";
 
 const DEFAULT_ITEMS = [
   { id: "classes",    label: "Classes",    icon: "classes",    color: "" },
@@ -29,7 +30,11 @@ function getInitialItems() {
 
 const LONG_PRESS_MS = 400;
 
-const WHATSAPP_URL = "https://wa.me/917981673320";
+const WHATSAPP_NUMBER = "917981673320";
+
+function waLink(text) {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+}
 
 export function Dashboard({ setPage, school, licenseStatus }) {
   const [items, setItems] = useState(getInitialItems);
@@ -151,7 +156,7 @@ export function Dashboard({ setPage, school, licenseStatus }) {
       draggingRef.current = true;
       dragIdxRef.current  = idx;
       setDraggingId(itemsRef.current[idx].id);
-      if (navigator.vibrate) navigator.vibrate(20);
+      if (navigator.vibrate) haptic("medium");
       setShowHint(true);
       clearTimeout(hintTimer.current);
       hintTimer.current = setTimeout(() => setShowHint(false), 1800);
@@ -248,11 +253,10 @@ export function Dashboard({ setPage, school, licenseStatus }) {
         </div>
       </div>
 
-      {/* ── Trial / license warning banners — tap anywhere to open WhatsApp ── */}
       {licenseStatus?.status === "trial" && bannerVisible && (
         <a
           className="license-banner license-banner-trial"
-          href={`https://wa.me/${WHATSAPP_URL}?text=${encodeURIComponent("Hi, I'd like to buy a license for School Manager app.")}`}
+          href={waLink("Hi, I'd like to buy a license for School Manager app.")}
           target="_blank"
           rel="noreferrer"
         >
@@ -267,7 +271,7 @@ export function Dashboard({ setPage, school, licenseStatus }) {
       {licenseStatus?.status === "trial_expiring" && bannerVisible && (
         <a
           className="license-banner license-banner-warn"
-          href={`https://wa.me/${WHATSAPP_URL}?text=${encodeURIComponent("Hi, my School Manager trial expires in " + licenseStatus.daysLeft + " days. I'd like to purchase a license.")}`}
+          href={waLink(`Hi, my School Manager trial expires in ${licenseStatus.daysLeft} days. I'd like to purchase a license.`)}
           target="_blank"
           rel="noreferrer"
         >
@@ -281,7 +285,7 @@ export function Dashboard({ setPage, school, licenseStatus }) {
       {licenseStatus?.status === "expiring" && bannerVisible && (
         <a
           className="license-banner license-banner-warn"
-          href={`https://wa.me/${WHATSAPP_URL}?text=${encodeURIComponent("Hi, my School Manager license expires in " + licenseStatus.daysLeft + " days. I'd like to renew.")}`}
+          href={waLink(`Hi, my School Manager license expires in ${licenseStatus.daysLeft} days. I'd like to renew.`)}
           target="_blank"
           rel="noreferrer"
         >

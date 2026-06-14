@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { DB } from "../db.js";
-import { money, readImage, optionList } from "../utils.js";
+import { money, readImage, saveImageToFile, optionList } from "../utils.js";
 import {
   RUPEE,
   FEE_TYPES,
@@ -145,7 +145,8 @@ function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
   async function onPhoto(e) {
-    set("photo", await readImage(e.target.files[0]));
+    const uri = await saveImageToFile(e.target.files[0], `student_${sheet.item?.id || DB.uid()}.jpg`);
+    set("photo", uri);
   }
 
   function save() {

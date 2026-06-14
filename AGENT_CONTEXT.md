@@ -58,6 +58,7 @@ schoolApp/
 │   │   ├── UI.jsx               # Shared UI primitives (see §7)
 │   │   └── Icons.jsx            # SVG icon components (BackIcon, SearchSvg, etc.)
 │   ├── pages/
+│   │   ├── ActivationPage.jsx   # License key entry screen
 │   │   ├── ClassesPage.jsx      # Class list + class detail with student sub-list
 │   │   ├── StudentsPage.jsx     # Student list + search + swipe-to-filter
 │   │   ├── StaffPage.jsx        # Staff list + payroll/teaching stats
@@ -72,6 +73,8 @@ schoolApp/
 │   │   └── useSwipeTabs.js      # Reusable horizontal swipe hook used in FeesPage
 │   └── utils/
 │       ├── license.js           # License check / trial logic
+│       ├── fcm.js               # FCM token registration for push notifications
+│       ├── haptics.js           # Haptic feedback utility (navigator.vibrate wrapper)
 │       ├── autoBackup.js        # Daily auto-backup to device Documents
 │       └── googleDrive.js       # Google Drive OAuth + backup upload
 ├── css/

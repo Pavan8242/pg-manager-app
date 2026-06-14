@@ -249,6 +249,7 @@ export function App() {
           close={() => setDrawer(false)}
           logout={logout}
           school={school}
+          licenseStatus={checkLicense()}
         />
       )}
       <SheetHost

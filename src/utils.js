@@ -29,6 +29,74 @@ export function readImage(file) {
   });
 }
 
+/**
+ * Saves an image to the device filesystem (Capacitor) and returns a
+ * persistent file:// URI. Falls back to base64 data URL in browser dev mode.
+ *
+ * Usage: const photoUri = await saveImageToFile(file, "student_<id>.jpg");
+ * Store the returned URI in the DB record instead of the raw base64.
+ *
+ * On read-back: if the value starts with "file://" or "content://"
+ *   → use it directly as <img src>
+ *   → Capacitor WebView resolves local file URIs automatically
+ * If it starts with "data:" → legacy base64, display as-is
+ */
+export async function saveImageToFile(file, filename) {
+  if (!file) return "";
+
+  // Always compress first
+  const base64DataUrl = await readImage(file);
+  if (!base64DataUrl) return "";
+
+  // In browser dev mode — return base64 as-is
+  if (!isCapacitor()) return base64DataUrl;
+
+  try {
+    const { Filesystem, Directory } = await import("@capacitor/filesystem");
+
+    // Strip "data:image/jpeg;base64," prefix
+    const base64Data = base64DataUrl.split(",")[1];
+
+    await Filesystem.writeFile({
+      path:      `photos/${filename}`,
+      data:      base64Data,
+      directory: Directory.Data,
+      recursive: true,
+    });
+
+    const result = await Filesystem.getUri({
+      path:      `photos/${filename}`,
+      directory: Directory.Data,
+    });
+
+    return result.uri; // e.g. file:///data/user/0/.../photos/student_abc.jpg
+  } catch {
+    // Fallback to base64 if filesystem write fails
+    return base64DataUrl;
+  }
+}
+
+/**
+ * Deletes a photo file from the filesystem when a student/staff record is deleted.
+ * Safe to call even if the value is a base64 string — it just does nothing.
+ */
+export async function deleteImageFile(uriOrBase64) {
+  if (!uriOrBase64 || !uriOrBase64.startsWith("file://")) return;
+  if (!isCapacitor()) return;
+  try {
+    const { Filesystem, Directory } = await import("@capacitor/filesystem");
+    // Extract relative path from the URI
+    const filename = uriOrBase64.split("/photos/")[1];
+    if (!filename) return;
+    await Filesystem.deleteFile({
+      path:      `photos/${filename}`,
+      directory: Directory.Data,
+    });
+  } catch {
+    // Silently ignore — file may already be gone
+  }
+}
+
 export function optionList(items, placeholder = "-- Select --") {
   return [
     { value: "", label: placeholder },

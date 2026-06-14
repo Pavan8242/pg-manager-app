@@ -341,6 +341,15 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
                   >
                     Receipt
                   </button>
+                  <a
+                    className="btn btn-outline btn-xs"
+                    style={{ display: "inline-flex", alignItems: "center", gap: 4, color: "#25D366", borderColor: "#25D366" }}
+                    href={`https://wa.me/?text=${encodeURIComponent(`Fee Receipt — ${student.name}\nFee: ${fee.label || fee.feeType}\nPaid: ${money(fee.paidAmount)}\nDate: ${DB.fmtDate(fee.date)}\nReceipt #: ${fee.receiptNo || "—"}`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Share
+                  </a>
                   <button
                     className="btn btn-danger btn-xs"
                     onClick={() => deleteRecord(fee.id)}

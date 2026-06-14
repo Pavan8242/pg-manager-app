@@ -3,6 +3,141 @@ import { DB } from "../db.js";
 import { readImage } from "../utils.js";
 import { Input, Field, Select, ImageUpload } from "./UI.jsx";
 
+/* ─────────────────────────────────────────────
+   ONBOARDING WIZARD
+   Shown once after first school creation
+───────────────────────────────────────────── */
+function OnboardingWizard({ school, onDone }) {
+  const [step, setStep] = useState(1); // 1=class, 2=students, 3=done
+  const [className, setClassName] = useState("");
+  const [section, setSection] = useState("A");
+  const [students, setStudents] = useState([{ name: "", rollNo: "" }]);
+  const [saving, setSaving] = useState(false);
+
+  const TOTAL_STEPS = 3;
+
+  function addStudentRow() {
+    setStudents((s) => [...s, { name: "", rollNo: "" }]);
+  }
+
+  function updateStudent(i, field, val) {
+    setStudents((s) => s.map((r, idx) => idx === i ? { ...r, [field]: val } : r));
+  }
+
+  function removeStudentRow(i) {
+    setStudents((s) => s.filter((_, idx) => idx !== i));
+  }
+
+  function saveClass() {
+    if (!className.trim()) return;
+    const cls = DB.addClass({
+      name: className.trim(),
+      section: section.trim() || "A",
+    });
+    setStep(2);
+    return cls;
+  }
+
+  function saveStudents() {
+    const cls = DB.getClasses()[0];
+    if (!cls) return setStep(3);
+    students.filter((s) => s.name.trim()).forEach((s) => {
+      DB.addStudent({ classId: cls.id, name: s.name.trim(), rollNo: s.rollNo.trim() });
+    });
+    setStep(3);
+  }
+
+  const pct = Math.round(((step - 1) / TOTAL_STEPS) * 100);
+
+  return (
+    <div className="onboarding-overlay">
+      <div className="onboarding-card">
+        {/* Progress */}
+        <div className="onboarding-progress-track">
+          <div className="onboarding-progress-fill" style={{ width: `${pct}%` }} />
+        </div>
+        <div className="text-xs text-muted" style={{ textAlign: "right", marginBottom: 16 }}>
+          Step {step} of {TOTAL_STEPS}
+        </div>
+
+        {step === 1 && (
+          <>
+            <div className="onboarding-icon">🏫</div>
+            <div className="onboarding-title">Welcome, {school.name}!</div>
+            <div className="onboarding-sub">Let's set up your first class to get started.</div>
+            <Input label="Class Name *" value={className} onChange={setClassName} placeholder="e.g. Class 1" />
+            <Input label="Section" value={section} onChange={setSection} placeholder="e.g. A" />
+            <button
+              className="btn btn-primary"
+              disabled={!className.trim()}
+              onClick={saveClass}
+            >
+              Add Class →
+            </button>
+            <button className="btn btn-ghost mt-8" onClick={onDone}>
+              Skip Setup
+            </button>
+          </>
+        )}
+
+        {step === 2 && (
+          <>
+            <div className="onboarding-icon">👨‍🎓</div>
+            <div className="onboarding-title">Add Students</div>
+            <div className="onboarding-sub">Add a few students now or skip and add them later.</div>
+            <div style={{ maxHeight: 260, overflowY: "auto", marginBottom: 12 }}>
+              {students.map((s, i) => (
+                <div key={i} style={{ display: "flex", gap: 8, alignItems: "flex-end", marginBottom: 8 }}>
+                  <div style={{ flex: 2 }}>
+                    <Input label={i === 0 ? "Student Name" : ""} value={s.name} onChange={(v) => updateStudent(i, "name", v)} placeholder="Full name" />
+                  </div>
+                  <div style={{ flex: 1 }}>
+                    <Input label={i === 0 ? "Roll No." : ""} value={s.rollNo} onChange={(v) => updateStudent(i, "rollNo", v)} placeholder="Roll" />
+                  </div>
+                  {students.length > 1 && (
+                    <button
+                      className="btn btn-danger btn-xs"
+                      style={{ marginBottom: 6, flexShrink: 0 }}
+                      onClick={() => removeStudentRow(i)}
+                    >✕</button>
+                  )}
+                </div>
+              ))}
+            </div>
+            <button className="btn btn-outline btn-sm" onClick={addStudentRow} style={{ marginBottom: 12 }}>
+              + Add Another
+            </button>
+            <button className="btn btn-primary" onClick={saveStudents}>
+              Save & Continue →
+            </button>
+            <button className="btn btn-ghost mt-8" onClick={() => setStep(3)}>
+              Skip for Now
+            </button>
+          </>
+        )}
+
+        {step === 3 && (
+          <>
+            <div className="onboarding-icon" style={{ fontSize: 52 }}>🎉</div>
+            <div className="onboarding-title">You're all set!</div>
+            <div className="onboarding-sub">
+              Your school is ready. Explore the modules from the dashboard.
+            </div>
+            <div className="onboarding-checklist">
+              <div className="onboarding-check">✓ School profile created</div>
+              <div className="onboarding-check">✓ First class added</div>
+              <div className="onboarding-check">✓ Students added</div>
+            </div>
+            <button className="btn btn-primary" onClick={onDone}>
+              Go to Dashboard →
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function AuthScreen({ view, setView, onLogin, toast }) {
   const [setup, setSetup] = useState({
     name: "",
@@ -18,6 +153,7 @@ export function AuthScreen({ view, setView, onLogin, toast }) {
     password: "",
     confirm: "",
   });
+  const [onboardingSchool, setOnboardingSchool] = useState(null);
   const schools = DB.getSchools();
   const lastSchool =
     schools.find((s) => s.id === localStorage.getItem("lastSchoolId")) ||
@@ -48,7 +184,8 @@ export function AuthScreen({ view, setView, onLogin, toast }) {
       securityAnswer: answer,
       logo: setup.logo || "",
     });
-    onLogin(s);
+    // Show onboarding wizard before navigating to dashboard
+    setOnboardingSchool(s);
   }
 
   function doLogin() {
@@ -87,6 +224,17 @@ export function AuthScreen({ view, setView, onLogin, toast }) {
 
   return (
     <div id="loginScreen" className="screen active">
+      {/* Onboarding wizard — shown after first school creation */}
+      {onboardingSchool && (
+        <OnboardingWizard
+          school={onboardingSchool}
+          onDone={() => {
+            setOnboardingSchool(null);
+            onLogin(onboardingSchool);
+          }}
+        />
+      )}
+
       <div className="login-logo">🏫</div>
       <div className="login-title">School Manager</div>
       <div className="login-sub">Fully offline • Secure • Fast</div>
