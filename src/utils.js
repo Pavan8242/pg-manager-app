@@ -105,7 +105,7 @@ export function optionList(items, placeholder = "-- Select --") {
 }
 
 /** Returns true when running inside Capacitor (native Android/iOS) */
-function isCapacitor() {
+export function isCapacitor() {
   return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
 }
 
@@ -119,7 +119,7 @@ function isCapacitor() {
  *           so the browser's own margin is the only whitespace around content
  * ────────────────────────────────────────────────────────────────────
  */
-function buildHtmlDocument(bodyHtml) {
+export function buildHtmlDocument(bodyHtml) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -332,13 +332,15 @@ function buildHtmlDocument(bodyHtml) {
       .print-page {
         width: auto !important;
         min-height: auto !important;
-        padding: 0 !important;
+        /* Keep inner padding so the header/footer don't sit against the edge */
+        padding: 8mm 10mm 12mm !important;
         margin: 0 !important;
         box-shadow: none !important;
       }
       @page {
         size: A4 portrait;
-        margin: 15mm;
+        /* Reduced page margin so the inner padding handles spacing */
+        margin: 8mm;
       }
     }
   </style>
@@ -390,6 +392,67 @@ export async function printPDF(htmlContent) {
       _printInNewWindow(fullHtml);
     }
   } else {
+    _printInNewWindow(fullHtml);
+  }
+}
+
+/**
+ * Generates a real PDF from the given inner HTML content and opens the
+ * native share sheet so the user can send it via WhatsApp, Gmail, etc.
+ *
+ * On Android (Capacitor): uses @capgo/capacitor-pdf-generator to render
+ * the HTML to a PDF natively, writes it to cache, then shares the .pdf file.
+ *
+ * On browser: falls back to print dialog (same as printPDF).
+ */
+export async function sharePDF(htmlContent, title = "School Manager Report") {
+  const fullHtml = buildHtmlDocument(htmlContent);
+
+  if (isCapacitor()) {
+    try {
+      const { PdfGenerator } = await import("@capgo/capacitor-pdf-generator");
+      const { Filesystem, Directory } = await import("@capacitor/filesystem");
+      const { Share } = await import("@capacitor/share");
+
+      // Generate PDF as base64 from the HTML string
+      const result = await PdfGenerator.fromData({
+        data: fullHtml,
+        documentSize: "A4",
+        orientation: "portrait",
+        type: "base64",
+        fileName: "report.pdf",
+      });
+
+      if (result.type !== "base64" || !result.base64) {
+        throw new Error("PDF generation returned no data");
+      }
+
+      // Write the PDF bytes to the cache directory
+      const fileName = `report_${Date.now()}.pdf`;
+      await Filesystem.writeFile({
+        path: fileName,
+        data: result.base64,
+        directory: Directory.Cache,
+      });
+
+      const fileResult = await Filesystem.getUri({
+        directory: Directory.Cache,
+        path: fileName,
+      });
+
+      // Open native share sheet with the real PDF file
+      await Share.share({
+        title,
+        url: fileResult.uri,
+        dialogTitle: "Share Report",
+      });
+    } catch (err) {
+      console.error("PDF generation/share failed:", err);
+      // Fallback to print dialog
+      _printInNewWindow(fullHtml);
+    }
+  } else {
+    // Browser: open print dialog so user can Save as PDF
     _printInNewWindow(fullHtml);
   }
 }

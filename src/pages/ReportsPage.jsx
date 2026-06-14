@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { DB } from "../db.js";
-import { money, optionList, printPage } from "../utils.js";
+import { money, optionList, printPage, sharePDF } from "../utils.js";
 import {
   Section,
   Input,
@@ -14,8 +14,19 @@ import { useSwipeTabs } from "../hooks/useSwipeTabs.js";
 
 const REPORT_TABS = ["students", "staff", "fees", "expenses", "pending", "attendance", "results"];
 
-/* ── shared PDF + WhatsApp share buttons ── */
-function ReportActions({ onPdf, waText }) {
+/* ── shared PDF + share buttons ── */
+function ReportActions({ onPdf, getPdfHtml, reportTitle, school }) {
+  async function handleShare() {
+    try {
+      await sharePDF(getPdfHtml(), reportTitle || `Report — ${school?.name || "School Manager"}`);
+    } catch (err) {
+      if (err?.name !== "AbortError") {
+        console.error("Share failed:", err);
+        onPdf();
+      }
+    }
+  }
+
   return (
     <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
       <button className="btn btn-outline btn-sm" onClick={onPdf}
@@ -27,20 +38,22 @@ function ReportActions({ onPdf, waText }) {
         </svg>
         Download PDF
       </button>
-      {waText && (
-        <a
+      {getPdfHtml && (
+        <button
           className="btn btn-outline btn-sm"
-          style={{ display: "inline-flex", alignItems: "center", gap: 6, color: "#25D366", borderColor: "#25D366" }}
-          href={`https://wa.me/?text=${encodeURIComponent(waText)}`}
-          target="_blank"
-          rel="noreferrer"
+          style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
+          onClick={handleShare}
         >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="#25D366" stroke="none">
-            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/>
-            <path d="M12 0C5.373 0 0 5.373 0 12c0 2.135.558 4.14 1.535 5.876L0 24l6.335-1.506A11.95 11.95 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.885 0-3.644-.52-5.148-1.424l-.369-.217-3.763.895.956-3.668-.24-.381A9.955 9.955 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+            stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <circle cx="18" cy="5" r="3" />
+            <circle cx="6" cy="12" r="3" />
+            <circle cx="18" cy="19" r="3" />
+            <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+            <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
           </svg>
           Share
-        </a>
+        </button>
       )}
     </div>
   );
@@ -70,12 +83,45 @@ function tableHtml(headers, rows) {
   return `<table class="print-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
 }
 
+/* ── builds the inner print-page HTML string for sharing ── */
+function buildPageHtml({ schoolName, schoolLogo, title, subtitle, bodyHtml }) {
+  const logoHtml = schoolLogo
+    ? `<img src="${schoolLogo}" style="height:52px;width:52px;object-fit:cover;border-radius:8px;margin-right:10px;vertical-align:middle;flex-shrink:0;" />`
+    : "";
+  const now = new Date().toLocaleDateString("en-IN", {
+    day: "2-digit", month: "short", year: "numeric",
+  });
+  return `
+    <div class="print-page">
+      <div class="print-header">
+        <div class="print-school">
+          ${logoHtml}
+          <div>
+            <div class="print-school-name">${schoolName || "School Manager"}</div>
+            ${subtitle ? `<div class="print-school-sub">${subtitle}</div>` : ""}
+          </div>
+        </div>
+        <div class="print-title-block">
+          <div class="print-doc-title">${title}</div>
+          <div class="print-date">Printed: ${now}</div>
+        </div>
+      </div>
+      <div class="print-body">
+        ${bodyHtml}
+      </div>
+      <div class="print-footer">
+        ${schoolName || "School Manager"} &nbsp;·&nbsp; Generated on ${now}
+      </div>
+    </div>
+  `;
+}
+
 /* ═══════════════════════════════ REPORT TABS ═══════════════════════════════ */
 
 function StudentsReport({ classes, classId, setClassId, school }) {
   const rows = DB.getStudents().filter((s) => !classId || s.classId === classId);
 
-  function downloadPDF() {
+  function buildBodyHtml() {
     const tableRows = rows.map((s, i) => [
       i + 1,
       s.name,
@@ -84,13 +130,22 @@ function StudentsReport({ classes, classId, setClassId, school }) {
       s.fatherName || s.motherName || s.guardianName || "—",
       s.fatherMobile || s.motherMobile || s.guardianMobile || "—",
     ]);
+    return tableHtml(["#", "Name", "Class", "Roll", "Parent", "Mobile"], tableRows);
+  }
+
+  function downloadPDF() {
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Students Report",
       subtitle: classId ? DB.getClassById(classId)?.displayName : "All Classes",
-      bodyHtml: tableHtml(["#", "Name", "Class", "Roll", "Parent", "Mobile"], tableRows),
+      bodyHtml: buildBodyHtml(),
     });
+  }
+
+  function getPdfHtml() {
+    const subtitle = classId ? DB.getClassById(classId)?.displayName : "All Classes";
+    return buildPageHtml({ schoolName: school?.name, schoolLogo: school?.logo, title: "Students Report", subtitle, bodyHtml: buildBodyHtml() });
   }
 
   return (
@@ -99,7 +154,8 @@ function StudentsReport({ classes, classId, setClassId, school }) {
         <Select value={classId} onChange={setClassId}
           options={optionList(classes, "All Classes")} />
       </Field>
-      <ReportActions onPdf={downloadPDF} waText={`Students Report — ${school?.name || "School Manager"}\nTotal students: ${rows.length}\nGenerated on ${new Date().toLocaleDateString("en-IN")}`} />
+      <ReportActions onPdf={downloadPDF} getPdfHtml={getPdfHtml}
+        reportTitle={`Students Report — ${school?.name || "School Manager"}`} school={school} />
       <RptTable
         headers={["#", "Name", "Class", "Roll", "Parent", "Mobile"]}
         rows={rows.map((s, i) => [
@@ -117,21 +173,30 @@ function StudentsReport({ classes, classId, setClassId, school }) {
 function StaffReport({ school }) {
   const rows = DB.getStaff();
 
+  function buildBodyHtml() {
+    return tableHtml(
+      ["Name", "Type", "Designation", "Salary", "Mobile"],
+      rows.map((s) => [s.name, s.staffType, s.designation, money(s.salary), s.mobile || "—"]),
+    );
+  }
+
   function downloadPDF() {
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Staff Report",
-      bodyHtml: tableHtml(
-        ["Name", "Type", "Designation", "Salary", "Mobile"],
-        rows.map((s) => [s.name, s.staffType, s.designation, money(s.salary), s.mobile || "—"]),
-      ),
+      bodyHtml: buildBodyHtml(),
     });
+  }
+
+  function getPdfHtml() {
+    return buildPageHtml({ schoolName: school?.name, schoolLogo: school?.logo, title: "Staff Report", bodyHtml: buildBodyHtml() });
   }
 
   return (
     <>
-      <ReportActions onPdf={downloadPDF} waText={`Staff Report — ${school?.name || "School Manager"}\nTotal staff: ${rows.length}\nGenerated on ${new Date().toLocaleDateString("en-IN")}`} />
+      <ReportActions onPdf={downloadPDF} getPdfHtml={getPdfHtml}
+        reportTitle={`Staff Report — ${school?.name || "School Manager"}`} school={school} />
       <RptTable
         headers={["Name", "Type", "Designation", "Salary", "Mobile"]}
         rows={rows.map((s) => [s.name, s.staffType, s.designation, money(s.salary), s.mobile || "—"])}
@@ -146,7 +211,7 @@ function FeesReport({ from, to, setFrom, setTo, school }) {
   );
   const total = rows.reduce((s, f) => s + Number(f.paidAmount || 0), 0);
 
-  function downloadPDF() {
+  function buildBodyHtml() {
     const tRows = rows.map((f) => [
       DB.getStudentById(f.studentId)?.name || "Deleted",
       f.label || f.feeType,
@@ -158,16 +223,22 @@ function FeesReport({ from, to, setFrom, setTo, school }) {
     const summary = `<div style="margin-bottom:12px;font-weight:700;font-size:14px;">
       Total Collected: <span style="color:#2e7d32">${money(total)}</span>
     </div>`;
+    return summary + tableHtml(["Student", "Fee", "Paid", "Total", "Date", "Receipt #"], tRows);
+  }
+
+  function downloadPDF() {
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Fee Collection Report",
       subtitle: from && to ? `${DB.fmtDate(from)} to ${DB.fmtDate(to)}` : "",
-      bodyHtml: summary + tableHtml(
-        ["Student", "Fee", "Paid", "Total", "Date", "Receipt #"],
-        tRows,
-      ),
+      bodyHtml: buildBodyHtml(),
     });
+  }
+
+  function getPdfHtml() {
+    const subtitle = from && to ? `${DB.fmtDate(from)} to ${DB.fmtDate(to)}` : "";
+    return buildPageHtml({ schoolName: school?.name, schoolLogo: school?.logo, title: "Fee Collection Report", subtitle, bodyHtml: buildBodyHtml() });
   }
 
   return (
@@ -181,7 +252,8 @@ function FeesReport({ from, to, setFrom, setTo, school }) {
           <StatCard label="Total Collected" value={money(total)} cls="green" />
         </div>
       )}
-      <ReportActions onPdf={downloadPDF} waText={`Fee Report — ${school?.name || "School Manager"}\nTotal collected: ${money(total)}\nRecords: ${rows.length}\nGenerated on ${new Date().toLocaleDateString("en-IN")}`} />
+      <ReportActions onPdf={downloadPDF} getPdfHtml={getPdfHtml}
+        reportTitle={`Fee Collection Report — ${school?.name || "School Manager"}`} school={school} />
       <RptTable
         headers={["Student", "Fee", "Paid", "Total", "Date"]}
         rows={rows.map((f) => [
@@ -203,7 +275,7 @@ function ExpensesReport({ month, setMonth, school }) {
   const income  = rows.filter((r) => r.type === "income").reduce((s, i) => s + Number(i.amount), 0);
   const expense = rows.filter((r) => r.type === "expense").reduce((s, i) => s + Number(i.amount), 0);
 
-  function downloadPDF() {
+  function buildBodyHtml() {
     const summary = `
       <div class="summary-row">
         <div class="summary-cell">
@@ -219,16 +291,24 @@ function ExpensesReport({ month, setMonth, school }) {
           <div class="summary-value ${income - expense >= 0 ? "green" : "red"}">${money(income - expense)}</div>
         </div>
       </div>`;
+    return summary + tableHtml(
+      ["Date", "Type", "Title", "Category", "Amount"],
+      rows.map((e) => [DB.fmtDate(e.date), e.type, e.title, e.category, money(e.amount)]),
+    );
+  }
+
+  function downloadPDF() {
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Expenses & Income Report",
       subtitle: month,
-      bodyHtml: summary + tableHtml(
-        ["Date", "Type", "Title", "Category", "Amount"],
-        rows.map((e) => [DB.fmtDate(e.date), e.type, e.title, e.category, money(e.amount)]),
-      ),
+      bodyHtml: buildBodyHtml(),
     });
+  }
+
+  function getPdfHtml() {
+    return buildPageHtml({ schoolName: school?.name, schoolLogo: school?.logo, title: "Expenses & Income Report", subtitle: month, bodyHtml: buildBodyHtml() });
   }
 
   return (
@@ -236,7 +316,8 @@ function ExpensesReport({ month, setMonth, school }) {
       <div className="card">
         <Input label="Month" type="month" value={month} onChange={setMonth} />
       </div>
-      <ReportActions onPdf={downloadPDF} waText={`Expenses Report — ${school?.name || "School Manager"}\nMonth: ${month}\nIncome: ${money(income)} | Expense: ${money(expense)} | Balance: ${money(income - expense)}\nGenerated on ${new Date().toLocaleDateString("en-IN")}`} />
+      <ReportActions onPdf={downloadPDF} getPdfHtml={getPdfHtml}
+        reportTitle={`Expenses Report — ${school?.name || "School Manager"}`} school={school} />
       <RptTable
         headers={["Date", "Type", "Title", "Category", "Amount"]}
         rows={rows.map((e) => [DB.fmtDate(e.date), e.type, e.title, e.category, money(e.amount)])}
@@ -257,23 +338,31 @@ function PendingReport({ school }) {
     .sort((a, b) => b.pending - a.pending);
   const grand = rows.reduce((t, r) => t + r.pending, 0);
 
-  function downloadPDF() {
+  function buildBodyHtml() {
     const summary = `<div style="margin-bottom:12px;font-weight:700;font-size:14px;">
       Total Pending: <span style="color:#c62828">${money(grand)}</span>
     </div>`;
+    return summary + tableHtml(
+      ["Student", "Class", "Paid", "Total", "Pending"],
+      rows.map((r) => [
+        r.s.name,
+        DB.getClassById(r.s.classId)?.displayName || "—",
+        money(r.paid), money(r.total), money(r.pending),
+      ]),
+    );
+  }
+
+  function downloadPDF() {
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Pending Fees Report",
-      bodyHtml: summary + tableHtml(
-        ["Student", "Class", "Paid", "Total", "Pending"],
-        rows.map((r) => [
-          r.s.name,
-          DB.getClassById(r.s.classId)?.displayName || "—",
-          money(r.paid), money(r.total), money(r.pending),
-        ]),
-      ),
+      bodyHtml: buildBodyHtml(),
     });
+  }
+
+  function getPdfHtml() {
+    return buildPageHtml({ schoolName: school?.name, schoolLogo: school?.logo, title: "Pending Fees Report", bodyHtml: buildBodyHtml() });
   }
 
   return (
@@ -283,7 +372,8 @@ function PendingReport({ school }) {
           <StatCard label="Total Pending" value={money(grand)} cls="red" />
         </div>
       )}
-      <ReportActions onPdf={downloadPDF} waText={`Pending Fees — ${school?.name || "School Manager"}\nTotal pending: ${money(grand)}\nStudents: ${rows.length}\nGenerated on ${new Date().toLocaleDateString("en-IN")}`} />
+      <ReportActions onPdf={downloadPDF} getPdfHtml={getPdfHtml}
+        reportTitle={`Pending Fees — ${school?.name || "School Manager"}`} school={school} />
       <RptTable
         headers={["Student", "Class", "Paid", "Total", "Pending"]}
         rows={rows.map((r) => [
@@ -311,14 +401,23 @@ function AttendanceReport({ classes, classId, setClassId, month, setMonth, schoo
     return [s.name, p, a, l, att.length ? Math.round((p / att.length) * 100) + "%" : "—"];
   });
 
+  function buildBodyHtml() {
+    return tableHtml(["Student", "Present", "Absent", "Late", "%"], tableRows);
+  }
+
   function downloadPDF() {
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Attendance Report",
       subtitle: `${DB.getClassById(classId)?.displayName || "All"} · ${month}`,
-      bodyHtml: tableHtml(["Student", "Present", "Absent", "Late", "%"], tableRows),
+      bodyHtml: buildBodyHtml(),
     });
+  }
+
+  function getPdfHtml() {
+    const subtitle = `${DB.getClassById(classId)?.displayName || "All"} · ${month}`;
+    return buildPageHtml({ schoolName: school?.name, schoolLogo: school?.logo, title: "Attendance Report", subtitle, bodyHtml: buildBodyHtml() });
   }
 
   return (
@@ -330,7 +429,8 @@ function AttendanceReport({ classes, classId, setClassId, month, setMonth, schoo
         </Field>
         <Input label="Month" type="month" value={month} onChange={setMonth} />
       </div>
-      <ReportActions onPdf={downloadPDF} waText={`Attendance Report — ${school?.name || "School Manager"}\nClass: ${DB.getClassById(classId)?.displayName || "All"} · Month: ${month}\nStudents: ${tableRows.length}\nGenerated on ${new Date().toLocaleDateString("en-IN")}`} />
+      <ReportActions onPdf={downloadPDF} getPdfHtml={getPdfHtml}
+        reportTitle={`Attendance Report — ${school?.name || "School Manager"}`} school={school} />
       <RptTable headers={["Student", "P", "A", "L", "%"]} rows={tableRows} />
     </>
   );
