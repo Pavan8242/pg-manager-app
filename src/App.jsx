@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { App as CapApp } from "@capacitor/app";
 import { DB } from "./db.js";
 import { checkLicense, ensureInstallDate } from "./utils/license.js";
@@ -158,6 +158,30 @@ export function App() {
     refresh();
   }
 
+  // Convert the base64 logo to a blob: URL once.
+  // Blob URLs are treated by Chromium as proper resources — they never
+  // get corrupted on navigation the way inline data: strings do.
+  const blobUrlRef = useRef("");
+  const stableLogo = useMemo(() => {
+    const raw = school?.logo || "";
+    if (!raw) {
+      if (blobUrlRef.current) { URL.revokeObjectURL(blobUrlRef.current); blobUrlRef.current = ""; }
+      return "";
+    }
+    // If it's already a blob or non-base64 URL, use as-is
+    if (!raw.startsWith("data:")) return raw;
+    // Revoke old blob before creating a new one
+    if (blobUrlRef.current) URL.revokeObjectURL(blobUrlRef.current);
+    const [header, b64] = raw.split(",");
+    const mime = header.match(/:(.*?);/)?.[1] || "image/jpeg";
+    const bytes = atob(b64);
+    const arr = new Uint8Array(bytes.length);
+    for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+    const blob = new Blob([arr], { type: mime });
+    blobUrlRef.current = URL.createObjectURL(blob);
+    return blobUrlRef.current;
+  }, [school?.logo]);  // eslint-disable-line react-hooks/exhaustive-deps
+
   function logout(force = false) {
     if (!force && !window.confirm("Logout?")) return;
     DB.setSchool(null);
@@ -198,6 +222,7 @@ export function App() {
     <div id="appScreen" className="screen active">
       <Topbar
         school={school}
+        logo={stableLogo}
         page={page}
         goBack={() => navigateTo("dashboard")}
         openMenu={() => setDrawer(true)}
@@ -208,7 +233,7 @@ export function App() {
       <main className="page-content">
         {/* Dashboard stays mounted permanently — prevents logo re-decode corruption */}
         <div className={`page-slide${page === "dashboard" ? " page-active" : " page-hidden"}`}>
-          <Dashboard setPage={navigateTo} school={school} licenseStatus={checkLicense()} />
+          <Dashboard setPage={navigateTo} school={school} logo={stableLogo} licenseStatus={checkLicense()} />
         </div>
 
         {page !== "dashboard" && (

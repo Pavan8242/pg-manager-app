@@ -204,6 +204,7 @@ a {
   /* prevent GPU layer corruption during page transitions */
   transform: translateZ(0);
   backface-visibility: hidden;
+  will-change: transform;
 }
 .topbar-title-wrap {
   flex: 1;
@@ -1472,6 +1473,7 @@ textarea.form-control {
   /* prevent GPU layer corruption during page-slide animation */
   transform: translateZ(0);
   backface-visibility: hidden;
+  will-change: transform;
 }
 .welcome-name {
   font-size: 24px;
@@ -1977,7 +1979,9 @@ textarea.form-control {
   display: block;
 }
 .page-hidden {
-  display: none;
+  visibility: hidden;
+  position: absolute;
+  pointer-events: none;
 }
 
 /* Disable transitions for users who prefer reduced motion */

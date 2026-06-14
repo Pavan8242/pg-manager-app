@@ -775,7 +775,11 @@ function StorageCard() {
    ABOUT CARD
 ───────────────────────────────────────────── */
 const EMAILJS_SERVICE_ID  = "service_lvc8a3i";
-const EMAILJS_TEMPLATE_ID = "template_gyrgy4e"; 
+const EMAILJS_TEMPLATE_ID = "template_gyrgy4e";
+const EMAILJS_PUBLIC_KEY  = "Cf5o_Yj3WWK4z9FQRriwT";
+
+// EmailJS v4+ requires init() before send()
+emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
 
 const EMPTY_FORM = { name: "", email: "", phone: "", message: "" };
 
@@ -808,8 +812,7 @@ function AboutCard() {
           phone:   formData.phone,
           message: formData.message,
           time:    new Date().toLocaleString(),
-        },
-        EMAILJS_PUBLIC_KEY
+        }
       );
       setStatus("success");
       setFormData(EMPTY_FORM);
@@ -829,9 +832,6 @@ function AboutCard() {
 
   return (
     <div className="card about-card">
-      <div className="about-logo">
-        <img src="/img/logo.png" alt="School Manager" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-      </div>
       <div className="about-app-name">School Manager</div>
       <div className="about-version">Version 1.0.0</div>
       <div className="about-tagline">Fully Offline · Secure · Fast</div>

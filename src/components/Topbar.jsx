@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from "react";
 import { PAGE_TITLES } from "../constants.js";
 import { BackIcon, MenuIcon } from "./Icons.jsx";
+import appLogo from "../assets/logo.png";
 
-export function Topbar({ school, page, goBack, openMenu, sessions = [], activeSessionId, onSwitchSession }) {
+export function Topbar({ school, logo, page, goBack, openMenu, sessions = [], activeSessionId, onSwitchSession }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -18,18 +19,19 @@ export function Topbar({ school, page, goBack, openMenu, sessions = [], activeSe
 
   return (
     <div className="topbar">
-      {page !== "dashboard" ? (
+      {/* Single img node always mounted — never unmount/remount a base64 img,
+          it triggers GPU texture corruption in Chromium WebView on Android */}
+      <div
+        className="topbar-logo-wrap"
+        style={page !== "dashboard" ? { display: "none" } : undefined}
+        aria-hidden={page !== "dashboard"}
+      >
+        <img src={logo || appLogo} alt={logo ? "logo" : "School Manager"} decoding="async" />
+      </div>
+      {page !== "dashboard" && (
         <button className="topbar-icon-btn" onClick={goBack} aria-label="Back">
           <BackIcon />
         </button>
-      ) : (
-        <div className="topbar-logo-wrap">
-          {school.logo ? (
-            <img src={school.logo} alt="logo" decoding="async" loading="eager" />
-          ) : (
-            <img src="/img/logo.png" alt="School Manager" decoding="async" loading="eager" />
-          )}
-        </div>
       )}
 
       <div className="topbar-title-wrap">

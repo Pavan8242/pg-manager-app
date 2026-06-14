@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { activateLicense } from "../utils/license.js";
 import { ACTIVATION_URL } from "../constants.js";
+import appLogo from "../assets/logo.png";
 
 /**
  * ActivationPage
@@ -60,7 +61,7 @@ export function ActivationPage({ onSuccess, reason }) {
       <div className="activation-card">
         {/* Logo */}
         <div className="activation-logo">
-          <img src="/img/logo.png" alt="School Manager" />
+          <img src={appLogo} alt="School Manager" />
         </div>
         <h1 className="activation-title">School Manager</h1>
         <p className="activation-subtitle">{subtitle}</p>

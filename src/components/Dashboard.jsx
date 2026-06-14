@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import { DB } from "../db.js";
 import { DrawerIcon } from "./SideDrawer.jsx";
 import { haptic } from "../utils/haptics.js";
+import appLogo from "../assets/logo.png";
 
 const DEFAULT_ITEMS = [
   { id: "classes",    label: "Classes",    icon: "classes"    },
@@ -36,7 +37,7 @@ function waLink(text) {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 }
 
-export function Dashboard({ setPage, school, licenseStatus }) {
+export function Dashboard({ setPage, school, logo, licenseStatus }) {
   const [items, setItems] = useState(getInitialItems);
   const [draggingId, setDraggingId] = useState(null);
   const [showHint, setShowHint] = useState(false);
@@ -237,16 +238,19 @@ export function Dashboard({ setPage, school, licenseStatus }) {
   return (
     <>
       <div className="welcome-card">
-        {school.logo && (
-          <div className="welcome-logo">
-            <img
-              src={school.logo}
-              alt="logo"
-              decoding="async"
-              loading="eager"
-            />
-          </div>
-        )}
+        {/* Always keep the logo img mounted — conditionally hiding avoids
+            the remount/GPU-texture-corruption issue in Chromium WebView */}
+        <div
+          className="welcome-logo"
+          style={!logo ? { display: "none" } : undefined}
+          aria-hidden={!logo}
+        >
+          <img
+            src={logo || appLogo}
+            alt="logo"
+            decoding="async"
+          />
+        </div>
         <div className="welcome-name">{school.name}</div>
         <div className="welcome-date">
           {new Date().toLocaleDateString("en-IN", {
