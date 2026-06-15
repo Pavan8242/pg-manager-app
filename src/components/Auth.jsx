@@ -31,6 +31,7 @@ function OnboardingWizard({ school, onDone }) {
 
   function saveClass() {
     if (!className.trim()) return;
+    DB.setSchool(school.id);
     const cls = DB.addClass({
       name: className.trim(),
       section: section.trim() || "A",
@@ -40,6 +41,7 @@ function OnboardingWizard({ school, onDone }) {
   }
 
   function saveStudents() {
+    DB.setSchool(school.id);
     const cls = DB.getClasses()[0];
     if (!cls) return setStep(3);
     students.filter((s) => s.name.trim()).forEach((s) => {

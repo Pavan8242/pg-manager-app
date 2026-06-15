@@ -41,7 +41,7 @@ export default {
   async fetch(request, env) {
     const url  = new URL(request.url);
     const cors = {
-      "Access-Control-Allow-Origin":  "*",
+      "Access-Control-Allow-Origin":  "https://localhost",
       "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
     };

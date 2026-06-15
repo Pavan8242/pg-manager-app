@@ -2,7 +2,7 @@
  * license.js — Client-side license / JWT helpers
  *
  * Flow:
- *   1. First install → record install date → 30-day free trial starts
+ *   1. First install → record install date → 15-day free trial starts
  *   2. During trial → app works fully, banner shows days remaining
  *   3. Trial ends → activation screen shown
  *   4. User enters license key → server validates → JWT stored locally
@@ -33,7 +33,7 @@ export function getInstallDate() {
 
 /**
  * Returns trial status:
- *   { status: "trial",    daysLeft }   ← still within 30 days
+ *   { status: "trial",    daysLeft }   ← still within 15 days
  *   { status: "trial_expiring", daysLeft }  ← last 7 days of trial
  *   { status: "trial_expired" }
  */

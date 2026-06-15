@@ -774,9 +774,9 @@ function StorageCard() {
 /* ─────────────────────────────────────────────
    ABOUT CARD
 ───────────────────────────────────────────── */
-const EMAILJS_SERVICE_ID  = "service_lvc8a3i";
-const EMAILJS_TEMPLATE_ID = "template_gyrgy4e";
-const EMAILJS_PUBLIC_KEY  = "Cf5o_Yj3WWK4z9FQRriwT";
+const EMAILJS_SERVICE_ID  = import.meta.env.VITE_EMAILJS_SERVICE_ID  ?? "";
+const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID ?? "";
+const EMAILJS_PUBLIC_KEY  = import.meta.env.VITE_EMAILJS_PUBLIC_KEY  ?? "";
 
 // EmailJS v4+ requires init() before send()
 emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });

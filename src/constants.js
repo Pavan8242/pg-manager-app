@@ -11,9 +11,8 @@ export const REGISTER_TOKEN_URL =
   "https://school-manager-license.pavan-school-manager.workers.dev/register-token";
 
 // ─── Google Drive Backup ───────────────────────────────────────────────────
-// Replace with your OAuth 2.0 Client ID from Google Cloud Console.
-// See: console.cloud.google.com → APIs & Services → Credentials
-export const GOOGLE_CLIENT_ID = "449328463413-v1qq7bfivi4u9r1ntq9rjggcs6iqp55e.apps.googleusercontent.com";
+// Set VITE_GOOGLE_CLIENT_ID in your .env file (already in .gitignore)
+export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 
 // ─── Support Contact ───────────────────────────────────────────────────────
 // Your WhatsApp number in international format (no + or spaces)
