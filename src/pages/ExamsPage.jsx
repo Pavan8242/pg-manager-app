@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import { DB } from "../db.js";
+import { haptic } from "../utils/haptics.js";
 import { Section, ListItem, Empty, PrereqBanner } from "../components/UI.jsx";
 
 export function ExamsPage({ tick, refresh, toast, openSheet, askConfirm }) {
@@ -10,6 +11,7 @@ export function ExamsPage({ tick, refresh, toast, openSheet, askConfirm }) {
     askConfirm("Delete Exam", "Delete this exam and all its marks?", () => {
       DB.deleteExam(id);
       toast("Exam deleted");
+      haptic("medium");
       refresh();
     });
   }

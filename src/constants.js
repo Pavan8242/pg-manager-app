@@ -14,24 +14,6 @@ export const REGISTER_TOKEN_URL =
 // Set VITE_GOOGLE_CLIENT_ID in your .env file (already in .gitignore)
 export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 
-// ─── Support Contact ───────────────────────────────────────────────────────
-// Your WhatsApp number in international format (no + or spaces)
-export const SUPPORT_WHATSAPP = "917981673320";
-export const SUPPORT_EMAIL    = "schoolmanagersupport@gmail.com";
-
-export const PAGES = [
-  "dashboard",
-  "classes",
-  "staff",
-  "fees",
-  "expenses",
-  "attendance",
-  "exams",
-  "reports",
-  "holidays",
-  "settings",
-];
-
 export const PAGE_TITLES = {
   dashboard: "Dashboard",
   classes: "Classes",

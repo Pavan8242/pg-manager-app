@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { DB } from "../db.js";
 import { money, readImage, saveImageToFile, optionList } from "../utils.js";
+import { haptic } from "../utils/haptics.js";
 import {
   RUPEE,
   FEE_TYPES,
@@ -63,6 +64,7 @@ function ClassForm({ sheet, close, refresh, toast, askConfirm }) {
           displayName,
         });
     toast(sheet.item ? "Class updated" : "Class added");
+    haptic("light");
     refresh();
     close();
   }
@@ -74,6 +76,7 @@ function ClassForm({ sheet, close, refresh, toast, askConfirm }) {
       () => {
         DB.deleteClass(sheet.item.id);
         toast("Class deleted");
+        haptic("medium");
         refresh();
         close();
       },
@@ -172,6 +175,7 @@ function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
     };
     sheet.item ? DB.updateStudent(sheet.item.id, data) : DB.addStudent(data);
     toast(sheet.item ? "Student updated" : "Student added");
+    haptic("light");
     refresh();
     close();
   }
@@ -335,6 +339,7 @@ function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
               () => {
                 DB.deleteStudent(sheet.item.id);
                 toast("Student deleted");
+                haptic("medium");
                 refresh();
                 close();
               },
@@ -374,6 +379,7 @@ function StaffForm({ sheet, close, refresh, toast, askConfirm }) {
     const data = { ...form, salary: Number(form.salary || 0) };
     sheet.item ? DB.updateStaff(sheet.item.id, data) : DB.addStaff(data);
     toast(sheet.item ? "Staff updated" : "Staff added");
+    haptic("light");
     refresh();
     close();
   }
@@ -460,6 +466,7 @@ function StaffForm({ sheet, close, refresh, toast, askConfirm }) {
             askConfirm("Delete Staff", `Delete ${sheet.item.name}?`, () => {
               DB.deleteStaff(sheet.item.id);
               toast("Staff deleted");
+              haptic("medium");
               refresh();
               close();
             })
@@ -513,6 +520,7 @@ function FeeStructureForm({ refresh, toast }) {
     setEditingId(null);
     refresh();
     toast("Fee item updated");
+    haptic("light");
   }
 
   function add() {
@@ -529,6 +537,7 @@ function FeeStructureForm({ refresh, toast }) {
     setAmount("");
     refresh();
     toast("Fee item added");
+    haptic("light");
   }
 
   function copyStructure() {
@@ -544,6 +553,7 @@ function FeeStructureForm({ refresh, toast }) {
       });
     });
     toast(`Fee structure copied to ${allClasses.find((c) => c.id === copyTargetId)?.displayName}`);
+    haptic("light");
     setShowCopy(false);
     setCopyTargetId("");
     refresh();
@@ -638,6 +648,7 @@ function FeeStructureForm({ refresh, toast }) {
                       DB.deleteFeeStructure(item.id);
                       refresh();
                       toast("Fee item deleted");
+                      haptic("medium");
                     }}
                   >
                     Delete
@@ -756,6 +767,7 @@ function FeeCollectForm({ sheet, close, refresh, toast }) {
     }
     if (!saved) return toast("Enter at least one amount");
     toast(saved + " fee record(s) saved");
+    haptic("light");
     refresh();
     close();
   }
@@ -937,9 +949,11 @@ function ConcessionForm({ sheet, close, refresh, toast }) {
     if (existing) {
       DB.updateConcession(existing.id, data);
       toast("Concession updated");
+      haptic("light");
     } else {
       DB.addConcession(data);
       toast("Concession added");
+      haptic("light");
     }
     refresh();
     close();
@@ -1028,6 +1042,7 @@ function ExpenseForm({ sheet, close, refresh, toast }) {
       ? DB.updateExpense(sheet.item.id, { ...form, amount: Number(form.amount) })
       : DB.addExpense({ ...form, amount: Number(form.amount) });
     toast(sheet.item ? "Entry updated" : "Entry saved");
+    haptic("light");
     refresh();
     close();
   }
@@ -1202,6 +1217,7 @@ function ExamCreateForm({ close, refresh, toast }) {
       subjects,
     });
     toast("Exam created");
+    haptic("light");
     refresh();
     close();
   }
@@ -1281,6 +1297,7 @@ function ExamCopyForm({ sheet, close, refresh, toast }) {
     if (!targetClass) return toast("Select a target class");
     DB.copyExam(sheet.item.id, targetClass);
     toast("Exam copied");
+    haptic("light");
     refresh();
     close();
   }
@@ -1346,6 +1363,7 @@ function MarksForm({ sheet, close, refresh, toast }) {
         });
       }
     toast("Marks saved");
+    haptic("light");
     refresh();
     close();
   }

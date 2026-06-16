@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DB } from "../db.js";
 import { optionList } from "../utils.js";
+import { haptic } from "../utils/haptics.js";
 import { Section, Field, Select, PrereqBanner } from "../components/UI.jsx";
 import { useSwipeTabs } from "../hooks/useSwipeTabs.js";
 
@@ -44,7 +45,7 @@ function AttRow({ avatar, name, sub, status, setStatus, onClick }) {
             return (
               <button
                 key={s}
-                onClick={() => setStatus(s)}
+                onClick={() => { haptic("light"); setStatus(s); }}
                 style={{
                   padding: "5px 10px", borderRadius: 7,
                   fontSize: 12, fontWeight: 700, minWidth: 40,
@@ -593,6 +594,7 @@ function StudentsAttendanceTab({ tick, refresh, toast, classes, onClassOpenChang
     if (!classId || !date) return toast("Select class and date");
     DB.saveAttendance(classId, date, students.map((s) => ({ studentId: s.id, status: stuStatus[s.id] || "A" })));
     toast("Attendance saved ✓");
+    haptic("light");
     refresh();
   }
 
@@ -751,6 +753,7 @@ function StaffAttendanceTab({ tick, refresh, toast, staffList }) {
     if (!staffDate) return toast("Select a date");
     DB.saveStaffAttendance(staffDate, staffList.map((s) => ({ staffId: s.id, status: staffStatus[s.id] || "A" })));
     toast("Staff attendance saved ✓");
+    haptic("light");
     refresh();
   }
 

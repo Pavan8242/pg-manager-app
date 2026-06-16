@@ -76,27 +76,6 @@ export async function saveImageToFile(file, filename) {
   }
 }
 
-/**
- * Deletes a photo file from the filesystem when a student/staff record is deleted.
- * Safe to call even if the value is a base64 string — it just does nothing.
- */
-export async function deleteImageFile(uriOrBase64) {
-  if (!uriOrBase64 || !uriOrBase64.startsWith("file://")) return;
-  if (!isCapacitor()) return;
-  try {
-    const { Filesystem, Directory } = await import("@capacitor/filesystem");
-    // Extract relative path from the URI
-    const filename = uriOrBase64.split("/photos/")[1];
-    if (!filename) return;
-    await Filesystem.deleteFile({
-      path:      `photos/${filename}`,
-      directory: Directory.Data,
-    });
-  } catch {
-    // Silently ignore — file may already be gone
-  }
-}
-
 export function optionList(items, placeholder = "-- Select --") {
   return [
     { value: "", label: placeholder },

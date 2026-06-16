@@ -26,7 +26,6 @@ export function App() {
   const [school, setSchool] = useState(null);
   const [authView, setAuthView] = useState("start");
   const [page, setPage] = useState("dashboard");
-  const [prevPage, setPrevPage] = useState(null);
   const [drawer, setDrawer] = useState(false);
   const [sheet, setSheet] = useState(null);
   const [toast, setToast] = useState("");
@@ -66,7 +65,6 @@ export function App() {
   // Smooth page navigation
   function navigateTo(p) {
     if (p === page) return;
-    setPrevPage(page);
     setPage(p);
   }
 

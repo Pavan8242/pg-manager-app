@@ -3,7 +3,7 @@ import emailjs from "@emailjs/browser";
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { DB } from "../db.js";
-import { readImage, saveImageToFile } from "../utils.js";
+import { readImage } from "../utils.js";
 import { Section, Input, ImageUpload, Field, Select } from "../components/UI.jsx";
 import {
   isAutoBackupEnabled, setAutoBackupEnabled,
@@ -13,7 +13,7 @@ import {
 import {
   isGDriveConnected, signInWithGoogle, disconnectGDrive,
 } from "../utils/googleDrive.js";
-import { isHapticsEnabled, setHapticsEnabled } from "../utils/haptics.js";
+import { isHapticsEnabled, setHapticsEnabled, haptic } from "../utils/haptics.js";
 
 /* ─────────────────────────────────────────────
    Backup helpers
@@ -627,6 +627,7 @@ export function SettingsPage({
     try {
       updateSchool({ name: name.trim(), logo });
       toast("School profile updated");
+      haptic("light");
     } catch (e) {
       toast(e.message || "Failed to save. Try a smaller image.");
     }
@@ -640,6 +641,7 @@ export function SettingsPage({
     updateSchool({ password: pass.next });
     setPass({ old: "", next: "", confirm: "" });
     toast("Password updated");
+    haptic("light");
   }
 
   function deleteAll() {
@@ -727,6 +729,7 @@ function HapticCard() {
   function toggle(val) {
     setHapticsEnabled(val);
     setEnabled(val);
+    // Temporarily override to give feedback even when turning ON from OFF
     if (val && navigator.vibrate) navigator.vibrate(15);
   }
 

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "972502218648",
+    "project_id": "school-manager-licensing",
+    "storage_bucket": "school-manager-licensing.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:972502218648:android:28a32cb017e9dcde8f5ded",
+        "android_client_info": {
+          "package_name": "com.schoolmanager.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCfGtar4x0VUtHvm1jyFvQZ1nuJCCueEOQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

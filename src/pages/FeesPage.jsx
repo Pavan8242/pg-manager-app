@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { DB } from "../db.js";
 import { money, printPage } from "../utils.js";
+import { haptic } from "../utils/haptics.js";
 import {
   Section,
   Empty,
@@ -89,6 +90,7 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
     askConfirm("Delete Record", "Delete this fee record?", () => {
       DB.deleteFee(id);
       toast("Deleted");
+      haptic("medium");
       refresh();
     });
   }
@@ -97,6 +99,7 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
     askConfirm("Delete Concession", "Remove this concession/discount?", () => {
       DB.deleteConcession(id);
       toast("Concession removed");
+      haptic("medium");
       refresh();
     });
   }

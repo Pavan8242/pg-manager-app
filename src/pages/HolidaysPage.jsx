@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useRef } from "react";
 import { DB } from "../db.js";
+import { haptic } from "../utils/haptics.js";
 import { HOLIDAY_TYPES } from "../constants.js";
 import { SearchSvg } from "../components/Icons.jsx";
 import { Empty } from "../components/UI.jsx";
@@ -434,13 +435,13 @@ export function HolidaysPage({ tick, refresh, toast, askConfirm }) {
   }, [filtered]);
 
   function handleSave(data) {
-    if (editItem) { DB.updateHoliday(editItem.id, data); toast("Holiday updated"); }
-    else          { DB.addHoliday(data);                  toast("Holiday added");   }
+    if (editItem) { DB.updateHoliday(editItem.id, data); toast("Holiday updated"); haptic("light"); }
+    else          { DB.addHoliday(data);                  toast("Holiday added");   haptic("light"); }
     setShowForm(false); setEditItem(null); refresh();
   }
   function handleDelete(h) {
     askConfirm("Delete Holiday", `Remove "${h.name}"?`, () => {
-      DB.deleteHoliday(h.id); toast("Holiday deleted");
+      DB.deleteHoliday(h.id); toast("Holiday deleted"); haptic("medium");
       setShowForm(false); setEditItem(null);
       refresh();
     });

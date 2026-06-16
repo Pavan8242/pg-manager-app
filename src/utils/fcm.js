@@ -13,7 +13,6 @@ import { FirebaseMessaging } from "@capacitor-firebase/messaging";
 import { Capacitor } from "@capacitor/core";
 import { REGISTER_TOKEN_URL } from "../constants.js";
 
-const FCM_TOKEN_KEY         = "sm_fcm_token";
 const FCM_TOKEN_SENT_KEY    = "sm_fcm_token_sent";
 const LICENSE_KEY_STORAGE   = "sm_license_token";
 
@@ -52,7 +51,6 @@ export async function registerFCMToken() {
 
     if (response.ok) {
       // Cache sent token — avoid re-sending on every launch
-      localStorage.setItem(FCM_TOKEN_KEY, token);
       localStorage.setItem(FCM_TOKEN_SENT_KEY, token);
     }
   } catch {

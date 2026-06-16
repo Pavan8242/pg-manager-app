@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import { DB } from "../db.js";
 import { money } from "../utils.js";
+import { haptic } from "../utils/haptics.js";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "../constants.js";
 import {
   Section,
@@ -44,6 +45,7 @@ export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
     askConfirm("Delete Entry", "Delete this entry?", () => {
       DB.deleteExpense(id);
       toast("Entry deleted");
+      haptic("medium");
       refresh();
     });
   }

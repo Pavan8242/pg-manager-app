@@ -232,7 +232,10 @@ export function Dashboard({ setPage, school, logo, licenseStatus }) {
   }
 
   function handleClick(id) {
-    if (!draggingRef.current && draggingId === null) setPage(id);
+    if (!draggingRef.current && draggingId === null) {
+      haptic("light");
+      setPage(id);
+    }
   }
 
   return (
