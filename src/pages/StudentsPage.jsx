@@ -130,7 +130,12 @@ export function StudentsPage({ tick, openSheet }) {
               }
               title={s.name}
               sub={`${cls?.displayName || "—"}${s.rollNo ? " · Roll " + s.rollNo : ""}`}
-              extra={`📱 ${s.fatherMobile || s.motherMobile || s.guardianMobile || "—"}${s.fatherName ? " · " + s.fatherName : s.motherName ? " · " + s.motherName : s.guardianName ? " · " + s.guardianName : ""}`}
+              extra={(() => {
+                const contact = s.fatherMobile || s.motherMobile || s.guardianMobile;
+                const guardian = s.fatherName || s.motherName || s.guardianName;
+                if (!contact && !guardian) return null;
+                return `${contact ? "📱 " + contact : ""}${contact && guardian ? " · " : ""}${guardian || ""}`;
+              })()}
               actions={
                 <button
                   className="icon-btn"

@@ -60,6 +60,7 @@ function ReportActions({ onPdf, getPdfHtml, reportTitle, school }) {
 }
 
 function PdfBtn({ onClick }) {
+  // Kept for backwards-compat but prefer <ReportActions> for new usage.
   return (
     <button className="btn btn-outline btn-sm mb-8" onClick={onClick}
       style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -451,7 +452,6 @@ function AttendanceReport({ classes, classId, setClassId, month, setMonth, schoo
 function ResultsReport({ classes, classId, setClassId, examId, setExamId, school }) {
   const exams    = classId ? DB.getExamsByClass(classId) : DB.getExams();
   const students = classId ? DB.getStudentsByClass(classId) : DB.getStudents();
-
   const rows = students
     .map((s) => {
       const allMarks = DB.getMarks().filter(
@@ -608,7 +608,8 @@ function ResultsReport({ classes, classId, setClassId, examId, setExamId, school
         </Field>
       </div>
 
-      {rows.length > 0 && <PdfBtn onClick={downloadAllPDF} />}
+      {rows.length > 0 && <ReportActions onPdf={downloadAllPDF} getPdfHtml={null}
+        reportTitle={`Results Report — ${school?.name || "School Manager"}`} school={school} />}
 
       {!rows.length ? (
         <Empty title="No marks found" sub="Select a class and exam" />

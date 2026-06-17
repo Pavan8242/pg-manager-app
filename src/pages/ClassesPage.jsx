@@ -113,9 +113,11 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
   const [search, setSearch] = useState("");
 
   // swipe state
-  const touchStartX = useRef(0);
-  const touchStartY = useRef(0);
-  const swiping     = useRef(false);
+  const touchStartX  = useRef(0);
+  const touchStartY  = useRef(0);
+  const swiping      = useRef(false);
+  const swipeBlocked = useRef(false); // true when gesture is clearly vertical
+  const containerRef = useRef(null);
 
   // Reset search when class changes
   useEffect(() => { setSearch(""); }, [activeIdx]);
@@ -138,40 +140,83 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
     );
   }, [allStudents, search]);
 
-  function goClass(delta) {
-    const next = activeIdx + delta;
-    if (next >= 0 && next < classes.length) setActiveIdx(next);
-  }
+  // Keep a ref to classes.length so the touch handler always sees the latest value
+  const classesLengthRef = useRef(classes.length);
+  useEffect(() => { classesLengthRef.current = classes.length; }, [classes.length]);
 
-  // Touch swipe handlers
-  function onTouchStart(e) {
-    touchStartX.current = e.touches[0].clientX;
-    touchStartY.current = e.touches[0].clientY;
-    swiping.current = false;
-  }
-  function onTouchMove(e) {
-    const dx = e.touches[0].clientX - touchStartX.current;
-    const dy = e.touches[0].clientY - touchStartY.current;
-    if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) swiping.current = true;
-  }
-  function onTouchEnd(e) {
-    if (!swiping.current) return;
-    const dx = e.changedTouches[0].clientX - touchStartX.current;
-    if (Math.abs(dx) < 40) return;
-    if (dx < 0) goClass(1);   // swipe left → next class
-    else        goClass(-1);  // swipe right → prev class
-    haptic("light");
-    swiping.current = false;
-  }
+  // Attach touch listeners as passive so they never block native scroll.
+  // Only call preventDefault (to lock horizontal swipe) once we're sure
+  // the gesture is horizontal.
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+
+    function handleTouchStart(e) {
+      touchStartX.current  = e.touches[0].clientX;
+      touchStartY.current  = e.touches[0].clientY;
+      swiping.current      = false;
+      swipeBlocked.current = false;
+    }
+
+    function handleTouchMove(e) {
+      if (swipeBlocked.current) return;
+      const dx = e.touches[0].clientX - touchStartX.current;
+      const dy = e.touches[0].clientY - touchStartY.current;
+
+      if (!swiping.current) {
+        if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+          // Clearly vertical — let native scroll take over
+          swipeBlocked.current = true;
+          return;
+        }
+        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 10) {
+          swiping.current = true;
+        }
+      }
+
+      // Once confirmed horizontal, prevent scroll so the page doesn't jerk
+      if (swiping.current) {
+        e.preventDefault();
+      }
+    }
+
+    function handleTouchEnd(e) {
+      if (!swiping.current) return;
+      const dx = e.changedTouches[0].clientX - touchStartX.current;
+      if (Math.abs(dx) >= 40) {
+        // Use functional updater so we always get the latest activeIdx
+        setActiveIdx(prev => {
+          const next = prev + (dx < 0 ? 1 : -1);
+          if (next >= 0 && next < classesLengthRef.current) {
+            haptic("light");
+            return next;
+          }
+          return prev;
+        });
+      }
+      swiping.current      = false;
+      swipeBlocked.current = false;
+    }
+
+    // touchstart / touchend — passive, never call preventDefault
+    el.addEventListener("touchstart", handleTouchStart, { passive: true });
+    // touchmove — non-passive so we CAN call preventDefault for horizontal swipe
+    el.addEventListener("touchmove",  handleTouchMove,  { passive: false });
+    el.addEventListener("touchend",   handleTouchEnd,   { passive: true });
+
+    return () => {
+      el.removeEventListener("touchstart", handleTouchStart);
+      el.removeEventListener("touchmove",  handleTouchMove);
+      el.removeEventListener("touchend",   handleTouchEnd);
+    };
+  // Only run once on mount — handlers use refs for all mutable values
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!cls) return null;
 
   return (
-    <div
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
-    >
+    <div ref={containerRef}>
       {/* Back + class name header */}
       <div className="class-detail-header">
         <button className="back-btn" onClick={() => { haptic("light"); onBack(); }}>
@@ -209,20 +254,6 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
           {activeIdx < classes.length - 1 && <span>{classes[activeIdx + 1].displayName} ›</span>}
         </div>
       )}
-
-      {/* Edit class shortcut */}
-      <div className="class-detail-actions">
-        <button
-          className="icon-btn"
-          title="Edit class"
-          onClick={() => { haptic("light"); openSheet({ type: "class", item: cls }); }}
-        >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
-            <path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z" />
-          </svg>
-        </button>
-      </div>
 
       {/* Search */}
       {allStudents.length > 0 && (

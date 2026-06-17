@@ -955,13 +955,6 @@ textarea.form-control {
   color: var(--text-2);
   margin-top: 1px;
 }
-.class-detail-actions {
-  display: flex;
-  gap: 8px;
-  margin-bottom: 10px;
-  padding-left: 48px;
-}
-
 /* ── SWIPEABLE CLASS TABS ── */
 .class-tabs-wrap {
   display: flex;
@@ -2379,15 +2372,26 @@ textarea.form-control {
   z-index: 300;
   display: flex;
   align-items: flex-end;
+  animation: legalOverlayIn 0.22s ease;
+}
+@keyframes legalOverlayIn {
+  from { background: rgba(0,0,0,0); }
+  to   { background: rgba(0,0,0,0.55); }
 }
 .legal-modal {
   background: var(--surface);
   width: 100%;
-  max-height: 92vh;
+  max-height: 92svh; /* svh avoids nav-bar clipping on Android */
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  animation: legalSheetIn 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+@keyframes legalSheetIn {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
 }
 .legal-modal-header {
   display: flex;
@@ -2415,10 +2419,11 @@ textarea.form-control {
   color: var(--text-2);
 }
 .legal-modal-body {
-  padding: 18px 20px 40px;
+  padding: 18px 20px calc(40px + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   flex: 1;
   -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
 }
 .legal-heading {
   font-size: 13px;

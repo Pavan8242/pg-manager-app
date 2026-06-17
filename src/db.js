@@ -156,6 +156,8 @@ export const DB = (() => {
       "marks",
       getMarks().filter((m) => !examIds.includes(m.examId)),
     );
+    // Note: staffAttendance is NOT cascaded here — it is keyed by date only
+    // (not by class), so it belongs to the school/session, not to any class.
   }
 
   // ============================================================
@@ -683,6 +685,7 @@ export const DB = (() => {
   // GRADE HELPER
   // ============================================================
   function getGrade(pct) {
+    if (pct == null || isNaN(pct) || pct < 0) return { g: "—", cls: "badge-gray" };
     if (pct >= 90) return { g: "A+", cls: "badge-green" };
     if (pct >= 80) return { g: "A", cls: "badge-green" };
     if (pct >= 70) return { g: "B", cls: "badge-blue" };

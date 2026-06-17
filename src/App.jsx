@@ -43,7 +43,7 @@ export function App() {
   const refresh = () => setTick((v) => v + 1);
   const notify = (msg) => {
     setToast(msg);
-    window.setTimeout(() => setToast(""), 2600);
+    window.setTimeout(() => setToast(""), 2000);
   };
   const askConfirm = (title, message, onConfirm) =>
     setConfirm({ title, message, onConfirm });
@@ -275,7 +275,12 @@ export function App() {
     );
   }
 
-  const sessions = DB.getSessionsBySchool(school.id);  const pageProps = {
+  const sessions = DB.getSessionsBySchool(school.id);
+
+  // Compute once per render — avoids redundant localStorage reads in JSX below
+  const currentLicenseStatus = useMemo(() => checkLicense(), [tick]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pageProps = {
     tick,
     refresh,
     toast: notify,
@@ -298,7 +303,7 @@ export function App() {
       <main className="page-content">
         {/* Dashboard stays mounted permanently — prevents logo re-decode corruption */}
         <div className={`page-slide${page === "dashboard" ? " page-active" : " page-hidden"}`}>
-          <Dashboard setPage={navigateTo} school={school} logo={stableLogo} licenseStatus={checkLicense()} />
+          <Dashboard setPage={navigateTo} school={school} logo={stableLogo} licenseStatus={currentLicenseStatus} />
         </div>
 
         {page !== "dashboard" && (
@@ -343,7 +348,7 @@ export function App() {
           close={() => setDrawer(false)}
           logout={logout}
           school={school}
-          licenseStatus={checkLicense()}
+          licenseStatus={currentLicenseStatus}
         />
       )}
       <SheetHost

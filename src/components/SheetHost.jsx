@@ -734,7 +734,10 @@ function FeeCollectForm({ sheet, close, refresh, toast }) {
   const [classId, setClassId] = useState(prefill.classId || "");
   const [studentId, setStudentId] = useState(prefill.studentId || "");
   const [date, setDate] = useState(DB.today());
-  const [receiptNo, setReceiptNo] = useState("");
+  // Auto-generate next receipt number (e.g. REC-0042), user can override
+  const [receiptNo, setReceiptNo] = useState(
+    () => `REC-${String(DB.getFees().length + 1).padStart(4, "0")}`
+  );
   const [paymentMode, setPaymentMode] = useState("Cash");
   const [amounts, setAmounts] = useState({});
   const students = classId ? DB.getStudentsByClass(classId) : [];
