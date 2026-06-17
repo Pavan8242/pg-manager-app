@@ -1,8 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { App as CapApp } from "@capacitor/app";
+import { Capacitor } from "@capacitor/core";
 import { DB } from "./db.js";
 import { checkLicense, ensureInstallDate } from "./utils/license.js";
 import { runAutoBackup } from "./utils/autoBackup.js";
+import { requestAppPermissions } from "./utils/permissions.js";
+import { registerFCMToken } from "./utils/fcm.js";
 
 import { AuthScreen } from "./components/Auth.jsx";
 import { ActivationPage } from "./pages/ActivationPage.jsx";
@@ -85,6 +88,65 @@ export function App() {
     if (s) loginSuccess(s);
   }, []);
 
+  // Listen for PDF download toasts fired from utils.js (outside React tree)
+  useEffect(() => {
+    const handler = (e) => notify(e.detail);
+    window.addEventListener("app:toast", handler);
+    return () => window.removeEventListener("app:toast", handler);
+  }, []);
+
+  // ── FCM notification tap handler ─────────────────────────────────────
+  // Brings the app to the foreground and shows a toast when a push
+  // notification is tapped — works whether the app is in the background
+  // (notificationActionPerformed) or already in the foreground
+  // (notificationReceived).
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    let actionListener = null;
+    let receiveListener = null;
+
+    async function setupFCMListeners() {
+      try {
+        const { FirebaseMessaging } = await import("@capacitor-firebase/messaging");
+
+        // Fired when user TAPS a notification (app in background or killed)
+        actionListener = await FirebaseMessaging.addListener(
+          "notificationActionPerformed",
+          (event) => {
+            const n = event.notification;
+            const title = n?.title || "School Manager";
+            const body  = n?.body  || "";
+            // App is already open at this point (Android brought it to fg).
+            // Just show a toast so the user knows what triggered the open.
+            notify(body ? `${title}: ${body}` : title);
+          }
+        );
+
+        // Fired when a notification arrives while the app is in the FOREGROUND
+        receiveListener = await FirebaseMessaging.addListener(
+          "notificationReceived",
+          (event) => {
+            const n = event.notification;
+            const title = n?.title || "School Manager";
+            const body  = n?.body  || "";
+            notify(body ? `${title}: ${body}` : title);
+          }
+        );
+      } catch (err) {
+        // Plugin not available in browser dev mode — ignore silently
+        console.debug("FCM listeners not set up:", err?.message);
+      }
+    }
+
+    setupFCMListeners();
+
+    return () => {
+      actionListener?.remove?.();
+      receiveListener?.remove?.();
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Hardware back button handler (Android)
   useEffect(() => {
     let backPressedOnce = false;
@@ -148,6 +210,11 @@ export function App() {
 
     // Run auto-backup silently after login (once per day)
     setTimeout(() => runAutoBackup(), 3000);
+
+    // Request all runtime permissions once (notifications + storage).
+    // Pass registerFCMToken as callback — runs only after notification
+    // permission is granted so the FCM token fetch is always permitted.
+    setTimeout(() => requestAppPermissions(registerFCMToken), 1500);
   }
 
   function updateSchool(data) {

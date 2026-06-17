@@ -5,16 +5,24 @@
  *   1. App launches and license is valid
  *   2. Request notification permission
  *   3. Get FCM device token from @capacitor-firebase/messaging
- *   4. POST token to Cloudflare Worker /register-token
+ *   4. POST token + device metadata to Cloudflare Worker /register-token
  *   5. Cache token locally — skip re-registration if token unchanged
+ *
+ * Device metadata stored (no PII — all technical/operational data):
+ *   deviceId     — stable random ID generated on first install (sm_device_id)
+ *   platform     — "android" or "web"
+ *   appVersion   — Capacitor app version string
+ *   registeredAt — ISO timestamp of this registration
  */
 
 import { FirebaseMessaging } from "@capacitor-firebase/messaging";
 import { Capacitor } from "@capacitor/core";
+import { App as CapApp } from "@capacitor/app";
 import { REGISTER_TOKEN_URL } from "../constants.js";
 
 const FCM_TOKEN_SENT_KEY    = "sm_fcm_token_sent";
 const LICENSE_KEY_STORAGE   = "sm_license_token";
+const DEVICE_ID_KEY         = "sm_device_id";
 
 /**
  * Main entry point — call this once after license check passes.
@@ -26,11 +34,7 @@ export async function registerFCMToken() {
   if (!Capacitor.isNativePlatform()) return;
 
   try {
-    // Request permission (Android 13+ requires explicit permission)
-    const { receive } = await FirebaseMessaging.requestPermissions();
-    if (receive !== "granted") return;
-
-    // Get the FCM token
+    // Get the FCM token — permission is already granted by requestAppPermissions()
     const { token } = await FirebaseMessaging.getToken();
     if (!token) return;
 
@@ -38,15 +42,30 @@ export async function registerFCMToken() {
     const lastSentToken = localStorage.getItem(FCM_TOKEN_SENT_KEY);
     if (lastSentToken === token) return;
 
-    // Get the license key from stored JWT (used to identify the school)
-    const licenseToken = localStorage.getItem(LICENSE_KEY_STORAGE);
-    const licenseKey   = licenseToken ? extractLicenseKey(licenseToken) : null;
+    // Get the license key + school name from stored JWT
+    const licenseToken  = localStorage.getItem(LICENSE_KEY_STORAGE);
+    const jwtPayload    = licenseToken ? extractJWTPayload(licenseToken) : null;
+    const licenseKey    = jwtPayload?.licenseKey  || null;
+    const schoolName    = jwtPayload?.schoolName  || null;
 
-    // POST token to Cloudflare Worker
+    // Collect device metadata — no PII, purely technical identifiers
+    const deviceId   = getOrCreateDeviceId();
+    const platform   = Capacitor.getPlatform(); // "android" | "ios" | "web"
+    const appVersion = await getAppVersion();
+
+    // POST token + metadata to Cloudflare Worker
     const response = await fetch(REGISTER_TOKEN_URL, {
       method:  "POST",
       headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ fcmToken: token, licenseKey }),
+      body:    JSON.stringify({
+        fcmToken:     token,
+        licenseKey,
+        schoolName,
+        deviceId,
+        platform,
+        appVersion,
+        registeredAt: new Date().toISOString(),
+      }),
     });
 
     if (response.ok) {
@@ -58,11 +77,39 @@ export async function registerFCMToken() {
   }
 }
 
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
 /**
- * Extracts licenseKey from the stored JWT payload (base64 decode).
+ * Returns the stable device ID stored in localStorage.
+ * Created on first launch; persists across app sessions.
+ */
+function getOrCreateDeviceId() {
+  let id = localStorage.getItem(DEVICE_ID_KEY);
+  if (!id) {
+    id = "dev_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
+    localStorage.setItem(DEVICE_ID_KEY, id);
+  }
+  return id;
+}
+
+/**
+ * Gets the app version from Capacitor's App plugin.
+ * Falls back to "unknown" if not available.
+ */
+async function getAppVersion() {
+  try {
+    const info = await CapApp.getInfo();
+    return info.version || "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
+ * Decodes the JWT payload (base64) and returns the parsed object.
  * Returns null if token is missing or malformed.
  */
-function extractLicenseKey(jwtToken) {
+function extractJWTPayload(jwtToken) {
   try {
     const parts   = jwtToken.split(".");
     if (parts.length !== 3) return null;
@@ -73,7 +120,7 @@ function extractLicenseKey(jwtToken) {
         .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
         .join("")
     );
-    return JSON.parse(json).licenseKey || null;
+    return JSON.parse(json);
   } catch {
     return null;
   }

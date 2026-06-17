@@ -106,11 +106,15 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
 
   function printReceipt(fee) {
     const cls = DB.getClassById(student.classId);
+    const today = new Date().toISOString().split("T")[0];
+    const safeName = student.name.replace(/[^a-zA-Z0-9]/g, "_");
+    const receiptNo = fee.receiptNo ? `_${fee.receiptNo}` : "";
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Fee Receipt",
       subtitle: cls?.displayName,
+      fileName: `Fee_Receipt_${safeName}${receiptNo}_${today}`,
       bodyHtml: `
         <div class="receipt-box">
           <div class="receipt-meta">

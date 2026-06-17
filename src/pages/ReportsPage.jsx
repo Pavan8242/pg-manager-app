@@ -134,12 +134,15 @@ function StudentsReport({ classes, classId, setClassId, school }) {
   }
 
   function downloadPDF() {
+    const today = new Date().toISOString().split("T")[0];
+    const cls = classId ? DB.getClassById(classId)?.displayName : "All_Classes";
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Students Report",
       subtitle: classId ? DB.getClassById(classId)?.displayName : "All Classes",
       bodyHtml: buildBodyHtml(),
+      fileName: `Students_Report_${(cls || "").replace(/[^a-zA-Z0-9]/g, "_")}_${today}`,
     });
   }
 
@@ -181,11 +184,13 @@ function StaffReport({ school }) {
   }
 
   function downloadPDF() {
+    const today = new Date().toISOString().split("T")[0];
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Staff Report",
       bodyHtml: buildBodyHtml(),
+      fileName: `Staff_Report_${today}`,
     });
   }
 
@@ -227,12 +232,14 @@ function FeesReport({ from, to, setFrom, setTo, school }) {
   }
 
   function downloadPDF() {
+    const today = new Date().toISOString().split("T")[0];
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Fee Collection Report",
       subtitle: from && to ? `${DB.fmtDate(from)} to ${DB.fmtDate(to)}` : "",
       bodyHtml: buildBodyHtml(),
+      fileName: `Fee_Collection_${from || today}_to_${to || today}`,
     });
   }
 
@@ -304,6 +311,7 @@ function ExpensesReport({ month, setMonth, school }) {
       title: "Expenses & Income Report",
       subtitle: month,
       bodyHtml: buildBodyHtml(),
+      fileName: `Expenses_Income_${month}`,
     });
   }
 
@@ -353,11 +361,13 @@ function PendingReport({ school }) {
   }
 
   function downloadPDF() {
+    const today = new Date().toISOString().split("T")[0];
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Pending Fees Report",
       bodyHtml: buildBodyHtml(),
+      fileName: `Pending_Fees_${today}`,
     });
   }
 
@@ -406,12 +416,14 @@ function AttendanceReport({ classes, classId, setClassId, month, setMonth, schoo
   }
 
   function downloadPDF() {
+    const clsName = classId ? (DB.getClassById(classId)?.displayName || "").replace(/[^a-zA-Z0-9]/g, "_") : "All";
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Attendance Report",
       subtitle: `${DB.getClassById(classId)?.displayName || "All"} · ${month}`,
       bodyHtml: buildBodyHtml(),
+      fileName: `Attendance_${clsName}_${month}`,
     });
   }
 
@@ -491,11 +503,15 @@ function ResultsReport({ classes, classId, setClassId, examId, setExamId, school
       ? `<img src="${school.logo}" style="height:50px;width:50px;object-fit:cover;border-radius:8px;margin-right:12px;vertical-align:middle;" />`
       : "";
 
+    const today = new Date().toISOString().split("T")[0];
+    const safeName = s.name.replace(/[^a-zA-Z0-9]/g, "_");
+    const examName = exam ? exam.name.replace(/[^a-zA-Z0-9]/g, "_") : "All_Exams";
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: exam ? `${exam.name} — ${exam.type}` : "Result Card",
       subtitle: cls?.displayName,
+      fileName: `Result_${safeName}_${examName}_${today}`,
       bodyHtml: `
         <div class="result-card-header">
           <div style="display:table;width:100%;">
@@ -548,6 +564,8 @@ function ResultsReport({ classes, classId, setClassId, examId, setExamId, school
   }
 
   function downloadAllPDF() {
+    const today = new Date().toISOString().split("T")[0];
+    const examName = examId ? (DB.getExamById(examId)?.name || "").replace(/[^a-zA-Z0-9]/g, "_") : "All_Exams";
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
@@ -564,6 +582,7 @@ function ResultsReport({ classes, classId, setClassId, examId, setExamId, school
           r.passed ? "Pass" : "Fail",
         ]),
       ),
+      fileName: `Results_${examName}_${today}`,
     });
   }
 

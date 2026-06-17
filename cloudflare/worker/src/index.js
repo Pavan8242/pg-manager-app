@@ -4,11 +4,13 @@
  *
  * KV namespaces:
  *   LICENSE_KEYS  — license key records
- *   FCM_TOKENS    — FCM device tokens keyed by licenseKey
+ *   FCM_TOKENS    — device records keyed by licenseKey or deviceId
  *
  * Endpoints:
  *   POST /activate        { licenseKey, deviceId? }  → { token } or { error }
- *   POST /register-token  { fcmToken, licenseKey? }  → { ok } or { error }
+ *   POST /register-token  { fcmToken, licenseKey?, deviceId?, platform?, appVersion?, registeredAt? }
+ *                                                    → { ok } or { error }
+ *   GET  /devices         → [ { key, fcmToken, deviceId, platform, appVersion, registeredAt, licenseKey }, … ]
  *   GET  /health          → { ok: true }
  *
  * Cron triggers (set in wrangler.toml):
@@ -62,6 +64,10 @@ export default {
       return handleRegisterToken(request, env, cors);
     }
 
+    if (url.pathname === "/devices" && request.method === "GET") {
+      return handleListDevices(request, env, cors);
+    }
+
     return json({ error: "Not found" }, 404, cors);
   },
 
@@ -79,18 +85,79 @@ async function handleRegisterToken(request, env, cors) {
     return json({ error: "Invalid JSON" }, 400, cors);
   }
 
-  const { fcmToken, licenseKey } = body;
+  const { fcmToken, licenseKey, deviceId, platform, appVersion, registeredAt, schoolName } = body;
   if (!fcmToken || typeof fcmToken !== "string") {
     return json({ error: "fcmToken is required" }, 400, cors);
   }
 
-  // Use licenseKey as KV key if provided, otherwise use the token itself
+  // Key by licenseKey when available — one record per licensed school.
+  // Fall back to deviceId, then last-16 chars of FCM token for anonymous devices.
   const storageKey = licenseKey
     ? `license:${licenseKey.trim().toUpperCase()}`
-    : `anon:${fcmToken.slice(-16)}`;
+    : deviceId
+      ? `device:${deviceId}`
+      : `anon:${fcmToken.slice(-16)}`;
 
-  await env.FCM_TOKENS.put(storageKey, fcmToken);
+  // Store rich metadata as JSON — makes the device list meaningful
+  const record = {
+    fcmToken,
+    licenseKey:   licenseKey ? licenseKey.trim().toUpperCase() : null,
+    schoolName:   schoolName || null,
+    deviceId:     deviceId   || null,
+    platform:     platform   || "unknown",
+    appVersion:   appVersion || "unknown",
+    registeredAt: registeredAt || new Date().toISOString(),
+    updatedAt:    new Date().toISOString(),
+  };
+
+  await env.FCM_TOKENS.put(storageKey, JSON.stringify(record));
   return json({ ok: true }, 200, cors);
+}
+
+// ─── /devices — list all registered devices ───────────────────────────────────
+
+async function handleListDevices(request, env, cors) {
+  // Simple bearer token check — set ADMIN_SECRET via: wrangler secret put ADMIN_SECRET
+  const authHeader = request.headers.get("Authorization") || "";
+  if (!authHeader.startsWith("Bearer ") || authHeader.slice(7) !== env.ADMIN_SECRET) {
+    return json({ error: "Unauthorized" }, 401, cors);
+  }
+
+  const list = await env.FCM_TOKENS.list({ limit: 1000 });
+  if (!list.keys.length) {
+    return json([], 200, cors);
+  }
+
+  const devices = await Promise.all(
+    list.keys.map(async ({ name }) => {
+      const raw = await env.FCM_TOKENS.get(name);
+      if (!raw) return null;
+
+      // Handle both old format (plain token string) and new format (JSON object)
+      let record;
+      try {
+        record = JSON.parse(raw);
+      } catch {
+        // Legacy plain-string token — wrap it
+        record = { fcmToken: raw, platform: "unknown", appVersion: "unknown", registeredAt: null };
+      }
+
+      return {
+        key:          name,
+        licenseKey:   record.licenseKey   || null,
+        schoolName:   record.schoolName   || null,
+        deviceId:     record.deviceId     || null,
+        platform:     record.platform     || "unknown",
+        appVersion:   record.appVersion   || "unknown",
+        registeredAt: record.registeredAt || null,
+        updatedAt:    record.updatedAt    || null,
+        // Include last 8 chars of token so you can cross-reference in Firebase Console
+        tokenSuffix:  record.fcmToken ? `…${record.fcmToken.slice(-8)}` : null,
+      };
+    })
+  );
+
+  return json(devices.filter(Boolean), 200, cors);
 }
 
 // ─── Cron: send daily reminder ────────────────────────────────────────────────
@@ -117,13 +184,24 @@ async function sendDailyReminder(env) {
 
   // Read all tokens
   const tokenEntries = await Promise.all(
-    list.keys.map(async ({ name }) => ({
-      key:   name,
-      token: await env.FCM_TOKENS.get(name),
-    }))
+    list.keys.map(async ({ name }) => {
+      const raw = await env.FCM_TOKENS.get(name);
+      if (!raw) return null;
+
+      // Handle both old format (plain token string) and new format (JSON object)
+      let fcmToken;
+      try {
+        const record = JSON.parse(raw);
+        fcmToken = record.fcmToken;
+      } catch {
+        fcmToken = raw; // legacy plain string
+      }
+
+      return fcmToken ? { key: name, token: fcmToken } : null;
+    })
   );
 
-  const tokens = tokenEntries.filter((t) => t.token);
+  const tokens = tokenEntries.filter(Boolean);
 
   // Send to each token (FCM v1 doesn't support true multicast — send individually)
   // Batch in groups of 20 concurrent requests to avoid rate limits
@@ -161,11 +239,18 @@ async function sendFCMMessage(accessToken, deviceToken, title, body) {
       token: deviceToken,
       notification: { title, body },
       android: {
-        priority: "normal",
+        priority: "high",
         notification: {
-          sound:        "default",
-          click_action: "FLUTTER_NOTIFICATION_CLICK",
+          sound:         "default",
+          default_sound: true,
+          click_action:  "android.intent.action.MAIN",
+          channel_id:    "school_manager_v2",
         },
+      },
+      data: {
+        // Carry a page hint so the app can navigate on tap
+        // (currently just opens the app — extend later if needed)
+        action: "open_app",
       },
     },
   };
