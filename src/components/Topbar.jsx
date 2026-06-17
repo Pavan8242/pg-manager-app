@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import { PAGE_TITLES } from "../constants.js";
 import { BackIcon, MenuIcon } from "./Icons.jsx";
+import { haptic } from "../utils/haptics.js";
 import appLogo from "../assets/logo.png";
 
 export function Topbar({ school, logo, page, goBack, openMenu, sessions = [], activeSessionId, onSwitchSession }) {
@@ -29,7 +30,7 @@ export function Topbar({ school, logo, page, goBack, openMenu, sessions = [], ac
         <img src={logo || appLogo} alt={logo ? "logo" : "School Manager"} decoding="async" />
       </div>
       {page !== "dashboard" && (
-        <button className="topbar-icon-btn" onClick={goBack} aria-label="Back">
+        <button className="topbar-icon-btn" onClick={() => { haptic("light"); goBack(); }} aria-label="Back">
           <BackIcon />
         </button>
       )}
@@ -48,7 +49,7 @@ export function Topbar({ school, logo, page, goBack, openMenu, sessions = [], ac
         <div style={{ position: "relative" }} ref={ref}>
           <button
             className="topbar-icon-btn"
-            onClick={() => setOpen((v) => !v)}
+            onClick={() => { haptic("light"); setOpen((v) => !v); }}
             aria-label="Switch session"
             title="Switch session"
             style={{ gap: 3, paddingInline: 8, width: "auto", minWidth: 38 }}
@@ -74,7 +75,7 @@ export function Topbar({ school, logo, page, goBack, openMenu, sessions = [], ac
                 return (
                   <button
                     key={s.id}
-                    onClick={() => { onSwitchSession(s.id); setOpen(false); }}
+                    onClick={() => { haptic("medium"); onSwitchSession(s.id); setOpen(false); }}
                     style={{
                       display: "flex", alignItems: "center", gap: 10,
                       width: "100%", padding: "10px 14px", background: isActive ? "var(--primary-light)" : "#fff",
@@ -103,7 +104,7 @@ export function Topbar({ school, logo, page, goBack, openMenu, sessions = [], ac
         </div>
       )}
 
-      <button className="topbar-icon-btn" onClick={openMenu} aria-label="Menu">
+      <button className="topbar-icon-btn" onClick={() => { haptic("light"); openMenu(); }} aria-label="Menu">
         <MenuIcon />
       </button>
     </div>

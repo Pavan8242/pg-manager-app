@@ -39,9 +39,27 @@ export function isGDriveConnected() {
   return !!(t && t.access_token);
 }
 
+// ─── Network connectivity check ──────────────────────────────────────────
+
+/**
+ * Returns true if the device has a network connection.
+ * Uses @capacitor/network if available, falls back to navigator.onLine.
+ */
+async function checkNetworkConnectivity() {
+  try {
+    // Try Capacitor Network plugin first (most reliable on Android)
+    const { Network } = await import("@capacitor/network");
+    const status = await Network.getStatus();
+    return status.connected;
+  } catch {
+    // Fallback for browser or if plugin not available
+    return navigator.onLine !== false;
+  }
+}
+
 // ─── Wait for GIS to be ready ─────────────────────────────────────────────
 
-function waitForGIS(timeoutMs = 10000) {
+function waitForGIS(timeoutMs = 12000) {
   return new Promise((resolve, reject) => {
     if (window.google?.accounts?.oauth2) {
       resolve();
@@ -54,7 +72,9 @@ function waitForGIS(timeoutMs = 10000) {
         resolve();
       } else if (Date.now() - start > timeoutMs) {
         clearInterval(interval);
-        reject(new Error("Google Sign-In failed to load. Check your internet connection."));
+        reject(new Error(
+          "Google Sign-In could not load. Please check your internet connection and try again."
+        ));
       }
     }, 100);
   });
@@ -70,6 +90,13 @@ function waitForGIS(timeoutMs = 10000) {
 export async function signInWithGoogle() {
   if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.includes("YOUR_")) {
     throw new Error("Google Client ID not configured in constants.js");
+  }
+
+  // Check connectivity before attempting — gives instant feedback instead of
+  // waiting 12 seconds for the GIS timeout
+  const isConnected = await checkNetworkConnectivity();
+  if (!isConnected) {
+    throw new Error("No internet connection. Please connect to the internet and try again.");
   }
 
   await waitForGIS();

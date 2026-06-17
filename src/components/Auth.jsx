@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { DB } from "../db.js";
 import { readImage } from "../utils.js";
+import { haptic } from "../utils/haptics.js";
 import { Input, Field, Select, ImageUpload } from "./UI.jsx";
 import appLogo from "../assets/logo.png";
 
@@ -26,6 +27,7 @@ function OnboardingWizard({ school, onDone }) {
   }
 
   function removeStudentRow(i) {
+    haptic("light");
     setStudents((s) => s.filter((_, idx) => idx !== i));
   }
 
@@ -36,6 +38,7 @@ function OnboardingWizard({ school, onDone }) {
       name: className.trim(),
       section: section.trim() || "A",
     });
+    haptic("light");
     setStep(2);
     return cls;
   }
@@ -47,6 +50,7 @@ function OnboardingWizard({ school, onDone }) {
     students.filter((s) => s.name.trim()).forEach((s) => {
       DB.addStudent({ classId: cls.id, name: s.name.trim(), rollNo: s.rollNo.trim() });
     });
+    haptic("light");
     setStep(3);
   }
 
@@ -189,6 +193,7 @@ export function AuthScreen({ view, setView, onLogin, toast }) {
       securityAnswer: answer,
       logo: setup.logo || "",
     });
+    haptic("medium");
     // Show onboarding wizard before navigating to dashboard
     setOnboardingSchool(s);
   }
@@ -200,6 +205,7 @@ export function AuthScreen({ view, setView, onLogin, toast }) {
         x.username.toLowerCase() === username && x.password === login.password,
     );
     if (!s) return toast("Wrong username or password");
+    haptic("light");
     onLogin(s);
   }
 
@@ -215,6 +221,7 @@ export function AuthScreen({ view, setView, onLogin, toast }) {
     if (forgot.password !== forgot.confirm)
       return toast("Passwords do not match");
     DB.updateSchool(lastSchool.id, { password: forgot.password });
+    haptic("light");
     toast("Password reset — please login");
     setView("login");
   }

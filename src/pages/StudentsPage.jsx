@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { DB } from "../db.js";
+import { haptic } from "../utils/haptics.js";
 import {
   Section,
   ListItem,

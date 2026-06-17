@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Icon, SearchSvg, CameraIcon } from "./Icons.jsx";
+import { haptic } from "../utils/haptics.js";
 
 export function PrereqBanner({ message, action, onAction }) {
   return (
@@ -37,10 +38,10 @@ export function ConfirmDialog({ title, message, onConfirm, onCancel }) {
         {title && <div className="confirm-title">{title}</div>}
         <div className="confirm-message">{message}</div>
         <div className="confirm-actions">
-          <button className="btn btn-ghost btn-sm" onClick={onCancel}>
+          <button className="btn btn-ghost btn-sm" onClick={() => { haptic("light"); onCancel(); }}>
             Cancel
           </button>
-          <button className="btn btn-danger btn-sm" onClick={onConfirm}>
+          <button className="btn btn-danger btn-sm" onClick={() => { haptic("medium"); onConfirm(); }}>
             Delete
           </button>
         </div>
@@ -98,6 +99,7 @@ export function Select({ value, onChange, options }) {
               key={o.value + "|" + o.label}
               className={`react-select-option ${o.value === value ? "active" : ""}`}
               onClick={() => {
+                haptic("light");
                 onChange(o.value);
                 setOpen(false);
               }}
@@ -351,7 +353,7 @@ export function AttRow({ avatar, name, sub, status, setStatus }) {
           <button
             key={s}
             className={`btn btn-xs att-btn ${status === s ? s : "none"}`}
-            onClick={() => setStatus(s)}
+            onClick={() => { haptic("light"); setStatus(s); }}
           >
             {s}
           </button>

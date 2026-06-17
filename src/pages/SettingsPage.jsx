@@ -272,7 +272,18 @@ function BackupCard({ toast, logout }) {
       setDriveOn(true);
       toast("Google Drive connected ✓");
     } catch (err) {
-      toast("Drive connection failed: " + (err?.message || "Unknown error"));
+      const msg = err?.message || "Unknown error";
+      // Surface network errors more clearly
+      if (
+        msg.toLowerCase().includes("no internet") ||
+        msg.toLowerCase().includes("network") ||
+        msg.toLowerCase().includes("could not load") ||
+        msg.toLowerCase().includes("failed to load")
+      ) {
+        toast("⚠️ No internet connection. Connect to Wi-Fi or mobile data and try again.");
+      } else {
+        toast("Drive connection failed: " + msg);
+      }
     } finally {
       setConnecting(false);
     }
@@ -803,6 +814,21 @@ function AboutCard() {
       setErrorMsg("Name and message are required.");
       return;
     }
+
+    // Check internet connectivity before attempting to send
+    let isOnline = navigator.onLine !== false;
+    try {
+      const { Network } = await import("@capacitor/network");
+      const net = await Network.getStatus();
+      isOnline = net.connected;
+    } catch { /* use navigator.onLine fallback */ }
+
+    if (!isOnline) {
+      setStatus("error");
+      setErrorMsg("No internet connection. Please connect and try again.");
+      return;
+    }
+
     setStatus("sending");
     setErrorMsg("");
     try {
@@ -822,7 +848,15 @@ function AboutCard() {
     } catch (err) {
       console.error("EmailJS error:", err);
       setStatus("error");
-      setErrorMsg("Failed to send. Please try again.");
+      // Give a meaningful error based on what went wrong
+      const msg = err?.text || err?.message || "";
+      if (msg.toLowerCase().includes("network") || msg.toLowerCase().includes("fetch") || msg.toLowerCase().includes("failed to fetch")) {
+        setErrorMsg("Network error. Please check your internet connection and try again.");
+      } else if (msg.toLowerCase().includes("service") || msg.toLowerCase().includes("template") || msg.toLowerCase().includes("key")) {
+        setErrorMsg("Email service is not configured. Please contact us directly at schoolmanagersupport@gmail.com");
+      } else {
+        setErrorMsg("Failed to send. Please try again or email us at schoolmanagersupport@gmail.com");
+      }
     }
   }, [formData]);
 
@@ -935,6 +969,17 @@ function AboutCard() {
               {errorMsg && (
                 <div className="activation-error" style={{ marginBottom: 8 }}>
                   {errorMsg}
+                  {status === "error" && (
+                    <div style={{ marginTop: 6, fontSize: 12 }}>
+                      Or email us directly:{" "}
+                      <a
+                        href="mailto:schoolmanagersupport@gmail.com"
+                        style={{ color: "var(--primary)", textDecoration: "underline" }}
+                      >
+                        schoolmanagersupport@gmail.com
+                      </a>
+                    </div>
+                  )}
                 </div>
               )}
               <button

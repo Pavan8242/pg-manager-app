@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { DB } from "../db.js";
+import { haptic } from "../utils/haptics.js";
 import { Section, ListItem, Empty, Search } from "../components/UI.jsx";
 
 /* ── Back arrow icon ── */
@@ -32,7 +33,7 @@ function ClassTabs({ classes, activeIdx, onChange }) {
           key={cls.id}
           data-idx={i}
           className={`class-tab-pill${i === activeIdx ? " active" : ""}`}
-          onClick={() => onChange(i)}
+          onClick={() => { haptic("light"); onChange(i); }}
         >
           {cls.displayName}
         </button>
@@ -52,7 +53,7 @@ function ClassListView({ tick, openSheet, onEnterClass }) {
       <Section title="Classes">
         <button
           className="btn btn-primary btn-sm"
-          onClick={() => openSheet({ type: "class" })}
+          onClick={() => { haptic("light"); openSheet({ type: "class" }); }}
         >
           + Add Class
         </button>
@@ -71,7 +72,7 @@ function ClassListView({ tick, openSheet, onEnterClass }) {
             <div
               key={cls.id}
               className="class-card"
-              onClick={() => onEnterClass(cls)}
+              onClick={() => { haptic("light"); onEnterClass(cls); }}
             >
               <div className="class-card-left">
                 <div className="class-card-avatar">
@@ -86,7 +87,7 @@ function ClassListView({ tick, openSheet, onEnterClass }) {
                 <button
                   className="icon-btn"
                   title="Edit class"
-                  onClick={() => openSheet({ type: "class", item: cls })}
+                  onClick={() => { haptic("light"); openSheet({ type: "class", item: cls }); }}
                 >
                   <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />
@@ -159,6 +160,7 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
     if (Math.abs(dx) < 40) return;
     if (dx < 0) goClass(1);   // swipe left → next class
     else        goClass(-1);  // swipe right → prev class
+    haptic("light");
     swiping.current = false;
   }
 
@@ -172,7 +174,7 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
     >
       {/* Back + class name header */}
       <div className="class-detail-header">
-        <button className="back-btn" onClick={onBack}>
+        <button className="back-btn" onClick={() => { haptic("light"); onBack(); }}>
           <BackIcon />
         </button>
         <div className="class-detail-title">
@@ -188,7 +190,7 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
         </div>
         <button
           className="btn btn-primary btn-sm"
-          onClick={() => openSheet({ type: "student", prefillClassId: cls.id })}
+          onClick={() => { haptic("light"); openSheet({ type: "student", prefillClassId: cls.id }); }}
         >
           + Add Student
         </button>
@@ -213,7 +215,7 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
         <button
           className="icon-btn"
           title="Edit class"
-          onClick={() => openSheet({ type: "class", item: cls })}
+          onClick={() => { haptic("light"); openSheet({ type: "class", item: cls }); }}
         >
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7" />

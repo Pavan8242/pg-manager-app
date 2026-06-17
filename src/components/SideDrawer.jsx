@@ -1,4 +1,5 @@
 import React from "react";
+import { haptic } from "../utils/haptics.js";
 import {
   CloseIcon,
   LogoutIcon,
@@ -110,14 +111,14 @@ function getGreeting() {
 export function SideDrawer({ page, setPage, close, logout, school, licenseStatus }) {
   return (
     <>
-      <div className="drawer-backdrop active" onClick={close} />
+      <div className="drawer-backdrop active" onClick={() => { haptic("light"); close(); }} />
       <div className="side-drawer open">
         <div className="drawer-header">
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="drawer-greeting">{getGreeting()} 👋</div>
             <div className="drawer-school-name">{school.username}</div>
           </div>
-          <button className="drawer-close-btn" onClick={close}>
+          <button className="drawer-close-btn" onClick={() => { haptic("light"); close(); }}>
             <CloseIcon color="#fff" />
           </button>
         </div>
@@ -132,7 +133,7 @@ export function SideDrawer({ page, setPage, close, logout, school, licenseStatus
             <button
               key={item.id}
               className={`drawer-nav-item ${page === item.id ? "active" : ""}`}
-              onClick={() => setPage(item.id)}
+              onClick={() => { haptic("light"); setPage(item.id); }}
             >
               <DrawerIcon name={item.icon} />
               {item.label}
@@ -141,7 +142,7 @@ export function SideDrawer({ page, setPage, close, logout, school, licenseStatus
           <div className="drawer-divider" />
           <button
             className="drawer-nav-item drawer-logout"
-            onClick={() => logout(false)}
+            onClick={() => { haptic("medium"); logout(false); }}
           >
             <LogoutIcon />
             Logout
