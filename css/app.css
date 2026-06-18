@@ -358,6 +358,53 @@ a {
   font-weight: 600;
   color: var(--warning);
 }
+
+/* ── SETTINGS PAGE — LICENSE CARD ── */
+.settings-license-card {
+  border: 1px solid var(--border);
+}
+.settings-license-card.urgent {
+  background: var(--warning-light);
+  border-color: #ffcc80;
+}
+.settings-license-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 7px;
+}
+.settings-license-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+}
+.settings-license-days {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.settings-license-days.urgent {
+  color: #e65100;
+}
+.settings-license-track {
+  height: 7px;
+  background: var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+  margin-bottom: 0;
+}
+.settings-license-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 0.4s ease;
+}
+.settings-license-input-wrap {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+
+
 .drawer-close-btn {
   margin-left: auto;
   flex-shrink: 0;

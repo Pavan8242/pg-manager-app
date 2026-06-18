@@ -333,6 +333,8 @@ export function App() {
                 onSwitchSession={switchSession}
                 schoolId={school.id}
                 refresh={refresh}
+                licenseStatus={currentLicenseStatus}
+                onLicenseActivated={refresh}
               />
             )}
           </div>
