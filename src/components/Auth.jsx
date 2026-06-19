@@ -240,10 +240,7 @@ export function AuthScreen({ view, setView, onLogin, toast }) {
       {onboardingSchool && (
         <OnboardingWizard
           school={onboardingSchool}
-          onDone={() => {
-            setOnboardingSchool(null);
-            onLogin(onboardingSchool);
-          }}
+          onDone={() => onLogin(onboardingSchool)}
         />
       )}
 

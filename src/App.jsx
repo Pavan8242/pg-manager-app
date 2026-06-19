@@ -36,9 +36,18 @@ export function App() {
   const [confirm, setConfirm] = useState(null);
   const [activeSession, setActiveSessionState] = useState(null);
 
-  // "checking" → initial check, "invalid" → show activation, "ok" → normal flow
-  const [licenseStatus, setLicenseStatus] = useState("checking");
-  const [licenseReason, setLicenseReason] = useState("");
+  // Run license check synchronously so we never sit in "checking" state
+  const initialLicense = (() => {
+    ensureInstallDate();
+    return checkLicense();
+  })();
+  const isLicenseBlocked =
+    initialLicense.status === "trial_expired" ||
+    initialLicense.status === "expired" ||
+    initialLicense.status === "invalid";
+
+  const [licenseStatus, setLicenseStatus] = useState(isLicenseBlocked ? "invalid" : "ok");
+  const [licenseReason, setLicenseReason] = useState(isLicenseBlocked ? initialLicense.status : "");
 
   const refresh = () => setTick((v) => v + 1);
   const notify = (msg) => {
@@ -48,22 +57,13 @@ export function App() {
   const askConfirm = (title, message, onConfirm) =>
     setConfirm({ title, message, onConfirm });
 
-  // ── License check on launch ───────────────────────────────────────────
+  // ── Auto-login on launch ───────────────────────────────────────────
   useEffect(() => {
-    ensureInstallDate(); // record install date on very first launch
-    const result = checkLicense();
-    // Block access only when trial is over OR license expired/invalid
-    if (
-      result.status === "trial_expired" ||
-      result.status === "expired"       ||
-      result.status === "invalid"
-    ) {
-      setLicenseReason(result.status);
-      setLicenseStatus("invalid");
-    } else {
-      setLicenseStatus("ok");
-    }
-  }, []);
+    if (licenseStatus !== "ok") return;
+    const id = localStorage.getItem("lastSchoolId");
+    const s = id ? DB.getSchools().find((x) => x.id === id) : null;
+    if (s) loginSuccess(s);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Smooth page navigation
   function navigateTo(p) {
@@ -80,13 +80,6 @@ export function App() {
     refresh();
     notify("Session switched");
   }
-
-  // Auto-login from last session
-  useEffect(() => {
-    const id = localStorage.getItem("lastSchoolId");
-    const s = id ? DB.getSchools().find((x) => x.id === id) : null;
-    if (s) loginSuccess(s);
-  }, []);
 
   // Listen for PDF download toasts fired from utils.js (outside React tree)
   useEffect(() => {
@@ -205,7 +198,7 @@ export function App() {
     localStorage.setItem("lastSchoolId", s.id);
     setSchool(s);
     setActiveSessionState(activeId);
-    navigateTo("dashboard");
+    setPage("dashboard"); // use setPage directly — navigateTo skips if already "dashboard"
     refresh();
 
     // Run auto-backup silently after login (once per day)
@@ -257,9 +250,6 @@ export function App() {
   }
 
   // ── Gate: show activation screen if license invalid ──────────────────
-  if (licenseStatus === "checking") {
-    return null; // brief flicker guard — resolves in <1ms
-  }
   if (licenseStatus === "invalid") {
     return <ActivationPage onSuccess={() => setLicenseStatus("ok")} reason={licenseReason} />;
   }
