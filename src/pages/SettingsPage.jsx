@@ -972,17 +972,10 @@ function AboutCard() {
       return;
     }
 
-    // Check internet connectivity before attempting to send
-    let isOnline = navigator.onLine !== false;
-    try {
-      const { Network } = await import("@capacitor/network");
-      const net = await Network.getStatus();
-      isOnline = net.connected;
-    } catch { /* use navigator.onLine fallback */ }
-
-    if (!isOnline) {
+    // Guard: EmailJS credentials must be configured
+    if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
       setStatus("error");
-      setErrorMsg("No internet connection. Please connect and try again.");
+      setErrorMsg("Email service is not configured. Please email us directly at schoolmanagersupport@gmail.com");
       return;
     }
 
@@ -1003,16 +996,16 @@ function AboutCard() {
       setStatus("success");
       setFormData(EMPTY_FORM);
     } catch (err) {
-      console.error("EmailJS error:", err);
+      console.error("EmailJS error full:", JSON.stringify(err), err?.status, err?.text, err?.message);
       setStatus("error");
-      // Give a meaningful error based on what went wrong
-      const msg = err?.text || err?.message || "";
-      if (msg.toLowerCase().includes("network") || msg.toLowerCase().includes("fetch") || msg.toLowerCase().includes("failed to fetch")) {
+      const msg = (err?.text || err?.message || "").toLowerCase();
+      const status = err?.status;
+      if (status === 400 || msg.includes("service") || msg.includes("template") || msg.includes("key") || msg.includes("user")) {
+        setErrorMsg(`Config error (${status || ""}): ${err?.text || err?.message || "Check your EmailJS service/template IDs"}`);
+      } else if (msg.includes("network") || msg.includes("fetch") || msg.includes("failed to fetch")) {
         setErrorMsg("Network error. Please check your internet connection and try again.");
-      } else if (msg.toLowerCase().includes("service") || msg.toLowerCase().includes("template") || msg.toLowerCase().includes("key")) {
-        setErrorMsg("Email service is not configured. Please contact us directly at schoolmanagersupport@gmail.com");
       } else {
-        setErrorMsg("Failed to send. Please try again or email us at schoolmanagersupport@gmail.com");
+        setErrorMsg(`Failed to send (${status || "unknown"}): ${err?.text || err?.message || "Unknown error"}`);
       }
     }
   }, [formData]);

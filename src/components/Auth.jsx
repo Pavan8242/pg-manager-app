@@ -147,7 +147,9 @@ function OnboardingWizard({ school, onDone }) {
   );
 }
 
-export function AuthScreen({ view, setView, onLogin, toast }) {
+export { OnboardingWizard };
+
+export function AuthScreen({ view, setView, onLogin, onCreated, toast }) {
   const [setup, setSetup] = useState({
     name: "",
     username: "",
@@ -162,7 +164,6 @@ export function AuthScreen({ view, setView, onLogin, toast }) {
     password: "",
     confirm: "",
   });
-  const [onboardingSchool, setOnboardingSchool] = useState(null);
   const schools = DB.getSchools();
   const lastSchool =
     schools.find((s) => s.id === localStorage.getItem("lastSchoolId")) ||
@@ -194,8 +195,10 @@ export function AuthScreen({ view, setView, onLogin, toast }) {
       logo: setup.logo || "",
     });
     haptic("medium");
-    // Show onboarding wizard before navigating to dashboard
-    setOnboardingSchool(s);
+    // Fire onCreated so App can show the onboarding wizard at root level
+    // (avoids the blue-screen issue of rendering inside #loginScreen)
+    if (onCreated) onCreated(s);
+    else onLogin(s);
   }
 
   function doLogin() {
@@ -236,13 +239,6 @@ export function AuthScreen({ view, setView, onLogin, toast }) {
 
   return (
     <div id="loginScreen" className="screen active">
-      {/* Onboarding wizard — shown after first school creation */}
-      {onboardingSchool && (
-        <OnboardingWizard
-          school={onboardingSchool}
-          onDone={() => onLogin(onboardingSchool)}
-        />
-      )}
 
       <div className="login-logo">
         <img src={appLogo} alt="School Manager" style={{ width: "100%", height: "100%", objectFit: "contain" }} />

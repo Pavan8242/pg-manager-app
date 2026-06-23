@@ -7,7 +7,7 @@ import { runAutoBackup } from "./utils/autoBackup.js";
 import { requestAppPermissions } from "./utils/permissions.js";
 import { registerFCMToken } from "./utils/fcm.js";
 
-import { AuthScreen } from "./components/Auth.jsx";
+import { AuthScreen, OnboardingWizard } from "./components/Auth.jsx";
 import { ActivationPage } from "./pages/ActivationPage.jsx";
 import { Topbar } from "./components/Topbar.jsx";
 import { SideDrawer } from "./components/SideDrawer.jsx";
@@ -35,16 +35,22 @@ export function App() {
   const [tick, setTick] = useState(0);
   const [confirm, setConfirm] = useState(null);
   const [activeSession, setActiveSessionState] = useState(null);
+  const [onboardingSchool, setOnboardingSchool] = useState(null);
 
   // Run license check synchronously so we never sit in "checking" state
+  // In dev mode (localhost / Vite dev server) skip the license gate entirely
+  const isDev = import.meta.env.DEV;
   const initialLicense = (() => {
+    if (isDev) return { status: "trial", daysLeft: 15 };
     ensureInstallDate();
     return checkLicense();
   })();
   const isLicenseBlocked =
-    initialLicense.status === "trial_expired" ||
-    initialLicense.status === "expired" ||
-    initialLicense.status === "invalid";
+    !isDev && (
+      initialLicense.status === "trial_expired" ||
+      initialLicense.status === "expired" ||
+      initialLicense.status === "invalid"
+    );
 
   const [licenseStatus, setLicenseStatus] = useState(isLicenseBlocked ? "invalid" : "ok");
   const [licenseReason, setLicenseReason] = useState(isLicenseBlocked ? initialLicense.status : "");
@@ -240,6 +246,9 @@ export function App() {
     return blobUrlRef.current;
   }, [school?.logo]);  // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Must be declared before any conditional returns (Rules of Hooks)
+  const currentLicenseStatus = useMemo(() => checkLicense(), [tick]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function logout(force = false) {
     if (!force && !window.confirm("Logout?")) return;
     DB.setSchool(null);
@@ -260,15 +269,16 @@ export function App() {
         view={authView}
         setView={setAuthView}
         onLogin={loginSuccess}
+        onCreated={(s) => {
+          loginSuccess(s);
+          setOnboardingSchool(s);
+        }}
         toast={notify}
       />
     );
   }
 
   const sessions = DB.getSessionsBySchool(school.id);
-
-  // Compute once per render — avoids redundant localStorage reads in JSX below
-  const currentLicenseStatus = useMemo(() => checkLicense(), [tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const pageProps = {
     tick,
@@ -364,6 +374,13 @@ export function App() {
       )}
       <Toast message={toast} />
       <div id="printArea"></div>
+      {/* Onboarding wizard — shown once after first school creation */}
+      {onboardingSchool && (
+        <OnboardingWizard
+          school={onboardingSchool}
+          onDone={() => setOnboardingSchool(null)}
+        />
+      )}
     </div>
   );
 }

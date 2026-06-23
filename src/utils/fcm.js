@@ -15,7 +15,6 @@
  *   registeredAt — ISO timestamp of this registration
  */
 
-import { FirebaseMessaging } from "@capacitor-firebase/messaging";
 import { Capacitor } from "@capacitor/core";
 import { App as CapApp } from "@capacitor/app";
 import { REGISTER_TOKEN_URL } from "../constants.js";
@@ -34,6 +33,9 @@ export async function registerFCMToken() {
   if (!Capacitor.isNativePlatform()) return;
 
   try {
+    // Lazy-load the plugin — only available on native Android
+    const { FirebaseMessaging } = await import("@capacitor-firebase/messaging");
+
     // Get the FCM token — permission is already granted by requestAppPermissions()
     const { token } = await FirebaseMessaging.getToken();
     if (!token) return;

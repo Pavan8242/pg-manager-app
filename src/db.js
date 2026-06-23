@@ -22,6 +22,7 @@ export const DB = (() => {
 
   // ── Generic get / set ─────────────────────────────────────
   function get(name) {
+    if (!_schoolId) return [];
     return JSON.parse(localStorage.getItem(key(name))) || [];
   }
   function set(name, val) {
@@ -603,6 +604,7 @@ export const DB = (() => {
   // ============================================================
   function getDashboardOrder() {
     try {
+      if (!_schoolId) return null;
       return JSON.parse(localStorage.getItem(key("dashboardOrder"))) || null;
     } catch {
       return null;

@@ -43,18 +43,15 @@ export function isGDriveConnected() {
 
 /**
  * Returns true if the device has a network connection.
- * Uses @capacitor/network if available, falls back to navigator.onLine.
+ * Uses navigator.onLine as a lightweight check — Capacitor Network plugin
+ * can report connected:false on Android even with working internet (timing/
+ * permission issue), so we avoid it here and let the GIS load timeout
+ * surface real connectivity failures instead.
  */
 async function checkNetworkConnectivity() {
-  try {
-    // Try Capacitor Network plugin first (most reliable on Android)
-    const { Network } = await import("@capacitor/network");
-    const status = await Network.getStatus();
-    return status.connected;
-  } catch {
-    // Fallback for browser or if plugin not available
-    return navigator.onLine !== false;
-  }
+  // navigator.onLine is only false when the device is definitively offline
+  // (airplane mode, no network interface at all). It won't give false negatives.
+  return navigator.onLine !== false;
 }
 
 // ─── Wait for GIS to be ready ─────────────────────────────────────────────

@@ -3,4 +3,52 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App.jsx";
 import "../css/app.css";
 
-createRoot(document.getElementById("root")).render(<App />);
+// ── Dev error boundary — shows crash details instead of white screen ──
+class DevErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error, info) {
+    console.error("[ErrorBoundary]", error, info.componentStack);
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div style={{
+          position: "fixed", inset: 0, background: "#fff",
+          display: "flex", flexDirection: "column",
+          alignItems: "center", justifyContent: "center",
+          padding: 24, fontFamily: "monospace", zIndex: 9999
+        }}>
+          <div style={{ color: "#c62828", fontSize: 18, fontWeight: 700, marginBottom: 12 }}>
+            ⚠ App crashed — check browser console
+          </div>
+          <pre style={{
+            background: "#fff3e0", border: "1px solid #ffcc80",
+            borderRadius: 8, padding: 16, fontSize: 12,
+            maxWidth: "90vw", overflow: "auto", whiteSpace: "pre-wrap",
+            color: "#333"
+          }}>
+            {String(this.state.error)}
+          </pre>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// Catch unhandled promise rejections too
+window.addEventListener("unhandledrejection", (e) => {
+  console.error("[UnhandledRejection]", e.reason);
+});
+
+createRoot(document.getElementById("root")).render(
+  <DevErrorBoundary>
+    <App />
+  </DevErrorBoundary>
+);
