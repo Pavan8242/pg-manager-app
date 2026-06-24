@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useCallback, useMemo, useRef, useState } from "react";
 import { DB } from "../db.js";
 import { money, printPage } from "../utils.js";
 import { haptic } from "../utils/haptics.js";
@@ -423,6 +423,8 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm, school }
     openSheet({ type: "feeCollect", prefill: { classId, studentId: preStudentId || "" } });
   }
 
+  const openCollectNew = useCallback(() => openCollect(), [classId, hasClasses, hasStudents, hasStructure]); // eslint-disable-line react-hooks/exhaustive-deps
+
   function openStructure() {
     if (!hasClasses)
       return toast("Add a class first before setting up fee structure");
@@ -438,7 +440,7 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm, school }
           </button>
           <button
             className="btn btn-primary btn-sm"
-            onClick={() => openCollect()}
+            onClick={openCollectNew}
           >
             + Collect
           </button>

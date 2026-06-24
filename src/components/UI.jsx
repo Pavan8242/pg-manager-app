@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon, SearchSvg, CameraIcon } from "./Icons.jsx";
 import { haptic } from "../utils/haptics.js";
 
@@ -199,12 +199,13 @@ export function Field({ label, children }) {
 
 export function ImageUpload({ image, label, onChange, round = false }) {
   const id = useMemo(() => "file_" + Math.random().toString(36).slice(2), []);
+  const triggerPick = useCallback(() => document.getElementById(id).click(), [id]);
   return (
     <>
       <div
         className={`photo-upload ${round ? "" : "school-logo-upload"}`}
         style={round ? {} : { borderRadius: 20 }}
-        onClick={() => document.getElementById(id).click()}
+        onClick={triggerPick}
       >
         {image ? (
           <img src={image} alt="" />

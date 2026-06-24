@@ -824,20 +824,14 @@ function FeeCollectForm({ sheet, close, refresh, toast }) {
             <Select
               value={studentId}
               onChange={setStudentId}
-              options={optionList(
-                students,
-                "-- Select Student --",
-              ).map((o) => ({
-                ...o,
-                label: o.value
-                  ? students.find((s) => s.id === o.value)?.name +
-                    (students.find((s) => s.id === o.value)?.rollNo
-                      ? " (Roll " +
-                        students.find((s) => s.id === o.value).rollNo +
-                        ")"
-                      : "")
-                  : o.label,
-              }))}
+              options={optionList(students, "-- Select Student --").map((o) => {
+                if (!o.value) return o;
+                const s = students.find((x) => x.id === o.value);
+                return {
+                  ...o,
+                  label: s ? s.name + (s.rollNo ? ` (Roll ${s.rollNo})` : "") : o.label,
+                };
+              })}
             />
           </Field>
 
@@ -880,11 +874,10 @@ function FeeCollectForm({ sheet, close, refresh, toast }) {
                   {/* Live feedback if entered amount exceeds remaining */}
                   {(() => {
                     const entered = Number(amounts[item.id] || 0);
-                    if (entered > 0 && entered > remaining && remaining >= 0) {
-                      const advance = entered - remaining;
+                    if (entered > 0 && remaining >= 0 && entered > remaining) {
                       return (
                         <div className="text-xs" style={{ color: "var(--primary)", marginTop: -6, marginBottom: 4 }}>
-                          ↑ {money(advance)} advance included
+                          ↑ {money(entered - remaining)} advance included
                         </div>
                       );
                     }
@@ -925,19 +918,6 @@ function ConcessionForm({ sheet, close, refresh, toast }) {
   const [label, setLabel] = useState(existing?.label || "");
   const [amount, setAmount] = useState(existing ? String(existing.amount) : "");
   const [note, setNote] = useState(existing?.note || "");
-
-  const CONCESSION_LABELS = [
-    "Sibling Discount",
-    "Merit Scholarship",
-    "Need-Based Concession",
-    "Staff Ward Discount",
-    "Early Admission Discount",
-    "RTE Concession",
-    "Management Quota Discount",
-    "Sports Quota",
-    "Cultural/Arts Scholarship",
-    "Other",
-  ];
 
   function save() {
     if (!label.trim()) return toast("Enter a label for this concession");
@@ -1002,6 +982,19 @@ function ConcessionForm({ sheet, close, refresh, toast }) {
     </>
   );
 }
+
+const CONCESSION_LABELS = [
+  "Sibling Discount",
+  "Merit Scholarship",
+  "Need-Based Concession",
+  "Staff Ward Discount",
+  "Early Admission Discount",
+  "RTE Concession",
+  "Management Quota Discount",
+  "Sports Quota",
+  "Cultural/Arts Scholarship",
+  "Other",
+];
 
 /* ── EXPENSE FORM ── */
 function ExpenseForm({ sheet, close, refresh, toast }) {

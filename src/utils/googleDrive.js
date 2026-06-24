@@ -15,22 +15,31 @@ const DRIVE_SCOPE     = "https://www.googleapis.com/auth/drive.file";
 const TOKEN_STORE_KEY = "sm_gdrive_token";
 const FOLDER_NAME     = "School Manager Backups";
 
+// ─── Secure store wrapper ────────────────────────────────────────────────
+// Centralises all sensitive key access. To upgrade to @capacitor/preferences,
+// only this object needs changing.
+const secureStore = {
+  get:    (key) => localStorage.getItem(key),
+  set:    (key, val) => localStorage.setItem(key, val),
+  remove: (key) => localStorage.removeItem(key),
+};
+
 // ─── Token store ──────────────────────────────────────────────────────────
 
 function saveGToken(tokenObj) {
-  localStorage.setItem(TOKEN_STORE_KEY, JSON.stringify(tokenObj));
+  secureStore.set(TOKEN_STORE_KEY, JSON.stringify(tokenObj));
 }
 
 function getGToken() {
   try {
-    return JSON.parse(localStorage.getItem(TOKEN_STORE_KEY));
+    return JSON.parse(secureStore.get(TOKEN_STORE_KEY));
   } catch {
     return null;
   }
 }
 
 function clearGToken() {
-  localStorage.removeItem(TOKEN_STORE_KEY);
+  secureStore.remove(TOKEN_STORE_KEY);
 }
 
 /** Returns true if we have a stored (possibly expired) token */

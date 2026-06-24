@@ -1,9 +1,19 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { DB } from "../db.js";
 import { readImage } from "../utils.js";
 import { haptic } from "../utils/haptics.js";
 import { Input, Field, Select, ImageUpload } from "./UI.jsx";
 import appLogo from "../assets/logo.png";
+
+const TOTAL_STEPS = 3;
+
+const QUESTIONS = [
+  "What is your mother's maiden name?",
+  "What was your first school's name?",
+  "What is your favourite subject?",
+  "What is your pet's name?",
+  "What city were you born in?",
+];
 
 /* ─────────────────────────────────────────────
    ONBOARDING WIZARD
@@ -14,16 +24,18 @@ function OnboardingWizard({ school, onDone }) {
   const [className, setClassName] = useState("");
   const [section, setSection] = useState("A");
   const [students, setStudents] = useState([{ name: "", rollNo: "" }]);
-  const [saving, setSaving] = useState(false);
+  const [classId, setClassId] = useState(null);
 
-  const TOTAL_STEPS = 3;
+  useEffect(() => {
+    DB.setSchool(school.id);
+  }, [school.id]);
 
   function addStudentRow() {
     setStudents((s) => [...s, { name: "", rollNo: "" }]);
   }
 
   function updateStudent(i, field, val) {
-    setStudents((s) => s.map((r, idx) => idx === i ? { ...r, [field]: val } : r));
+    setStudents((s) => s.map((r, i2) => i2 === i ? { ...r, [field]: val } : r));
   }
 
   function removeStudentRow(i) {
@@ -33,22 +45,19 @@ function OnboardingWizard({ school, onDone }) {
 
   function saveClass() {
     if (!className.trim()) return;
-    DB.setSchool(school.id);
     const cls = DB.addClass({
       name: className.trim(),
       section: section.trim() || "A",
     });
+    setClassId(cls.id);
     haptic("light");
     setStep(2);
-    return cls;
   }
 
   function saveStudents() {
-    DB.setSchool(school.id);
-    const cls = DB.getClasses()[0];
-    if (!cls) return setStep(3);
+    if (!classId) { setStep(3); return; }
     students.filter((s) => s.name.trim()).forEach((s) => {
-      DB.addStudent({ classId: cls.id, name: s.name.trim(), rollNo: s.rollNo.trim() });
+      DB.addStudent({ classId, name: s.name.trim(), rollNo: s.rollNo.trim() });
     });
     haptic("light");
     setStep(3);
@@ -135,7 +144,7 @@ function OnboardingWizard({ school, onDone }) {
             <div className="onboarding-checklist">
               <div className="onboarding-check">✓ School profile created</div>
               <div className="onboarding-check">✓ First class added</div>
-              <div className="onboarding-check">✓ Students added</div>
+              {classId && <div className="onboarding-check">✓ Students added</div>}
             </div>
             <button className="btn btn-primary" onClick={onDone}>
               Go to Dashboard →
@@ -228,14 +237,6 @@ export function AuthScreen({ view, setView, onLogin, onCreated, toast }) {
     toast("Password reset — please login");
     setView("login");
   }
-
-  const QUESTIONS = [
-    "What is your mother's maiden name?",
-    "What was your first school's name?",
-    "What is your favourite subject?",
-    "What is your pet's name?",
-    "What city were you born in?",
-  ];
 
   return (
     <div id="loginScreen" className="screen active">

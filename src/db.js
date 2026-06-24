@@ -31,7 +31,7 @@ export const DB = (() => {
 
   // ── UID generator ─────────────────────────────────────────
   function uid() {
-    return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
   }
 
   // ── Date helpers ──────────────────────────────────────────
@@ -459,7 +459,8 @@ export const DB = (() => {
   function copyExam(examId, targetClassId) {
     const src = getExamById(examId);
     if (!src) return null;
-    return addExam({ ...src, id: uid(), classId: targetClassId });
+    const { id: _id, ...rest } = src;
+    return addExam({ ...rest, classId: targetClassId });
   }
 
   // ============================================================

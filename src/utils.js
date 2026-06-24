@@ -1,5 +1,15 @@
 import { RUPEE } from "./constants.js";
 
+/** Escapes characters that are meaningful in HTML to prevent XSS. */
+function escapeHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 export function money(v) {
   return RUPEE + Number(v || 0).toLocaleString("en-IN");
 }
@@ -587,8 +597,12 @@ function _printInNewWindow(fullHtml) {
 
 /** Shared print page wrapper — adds school header + footer */
 export function printPage({ schoolName, schoolLogo, title, subtitle, bodyHtml, fileName }) {
+  const safeSchoolName = escapeHtml(schoolName || "School Manager");
+  const safeTitle      = escapeHtml(title || "Report");
+  const safeSubtitle   = subtitle ? escapeHtml(subtitle) : "";
+
   const logoHtml = schoolLogo
-    ? `<img src="${schoolLogo}" style="height:52px;width:52px;object-fit:cover;border-radius:8px;margin-right:10px;vertical-align:middle;flex-shrink:0;" />`
+    ? `<img src="${escapeHtml(schoolLogo)}" style="height:52px;width:52px;object-fit:cover;border-radius:8px;margin-right:10px;vertical-align:middle;flex-shrink:0;" />`
     : "";
   const now = new Date().toLocaleDateString("en-IN", {
     day: "2-digit", month: "short", year: "numeric",
@@ -596,8 +610,8 @@ export function printPage({ schoolName, schoolLogo, title, subtitle, bodyHtml, f
 
   // Build a safe file name from the title + date if none provided
   const today = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
-  const safeTitle = (title || "Report").replace(/[^a-zA-Z0-9\s]/g, "").trim().replace(/\s+/g, "_");
-  const resolvedFileName = fileName || `${safeTitle}_${today}`;
+  const fileTitle = (title || "Report").replace(/[^a-zA-Z0-9\s]/g, "").trim().replace(/\s+/g, "_");
+  const resolvedFileName = fileName || `${fileTitle}_${today}`;
 
   return printPDF(`
     <div class="print-page">
@@ -605,12 +619,12 @@ export function printPage({ schoolName, schoolLogo, title, subtitle, bodyHtml, f
         <div class="print-school">
           ${logoHtml}
           <div>
-            <div class="print-school-name">${schoolName || "School Manager"}</div>
-            ${subtitle ? `<div class="print-school-sub">${subtitle}</div>` : ""}
+            <div class="print-school-name">${safeSchoolName}</div>
+            ${safeSubtitle ? `<div class="print-school-sub">${safeSubtitle}</div>` : ""}
           </div>
         </div>
         <div class="print-title-block">
-          <div class="print-doc-title">${title}</div>
+          <div class="print-doc-title">${safeTitle}</div>
           <div class="print-date">Printed: ${now}</div>
         </div>
       </div>
@@ -618,7 +632,7 @@ export function printPage({ schoolName, schoolLogo, title, subtitle, bodyHtml, f
         ${bodyHtml}
       </div>
       <div class="print-footer">
-        ${schoolName || "School Manager"} &nbsp;·&nbsp; Generated on ${now}
+        ${safeSchoolName} &nbsp;·&nbsp; Generated on ${now}
       </div>
     </div>
   `, resolvedFileName);

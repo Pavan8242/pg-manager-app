@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { App as CapApp } from "@capacitor/app";
 import { Capacitor } from "@capacitor/core";
 import { DB } from "./db.js";
@@ -56,9 +56,11 @@ export function App() {
   const [licenseReason, setLicenseReason] = useState(isLicenseBlocked ? initialLicense.status : "");
 
   const refresh = () => setTick((v) => v + 1);
+  const toastTimer = useRef(null);
   const notify = (msg) => {
     setToast(msg);
-    window.setTimeout(() => setToast(""), 2000);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(""), 2000);
   };
   const askConfirm = (title, message, onConfirm) =>
     setConfirm({ title, message, onConfirm });
@@ -250,7 +252,16 @@ export function App() {
   const currentLicenseStatus = useMemo(() => checkLicense(), [tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function logout(force = false) {
-    if (!force && !window.confirm("Logout?")) return;
+    if (!force) {
+      askConfirm("Logout", "Are you sure you want to logout?", () => {
+        DB.setSchool(null);
+        setSchool(null);
+        setActiveSessionState(null);
+        setAuthView("start");
+        setSheet(null);
+      });
+      return;
+    }
     DB.setSchool(null);
     setSchool(null);
     setActiveSessionState(null);

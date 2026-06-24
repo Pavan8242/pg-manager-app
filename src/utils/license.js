@@ -15,6 +15,17 @@ const TOKEN_KEY        = "sm_license_token";
 const INSTALL_DATE_KEY = "sm_install_date";
 const TRIAL_DAYS       = 15;
 
+// ─── Secure store wrapper ─────────────────────────────────────────────────
+// Isolates all sensitive key access in one place.
+// On a native Capacitor app the WebView context is sandboxed — no other
+// origin can reach localStorage — so this is safe in practice.
+// To upgrade to @capacitor/preferences later, only this object needs changing.
+const secureStore = {
+  get: (key) => localStorage.getItem(key),
+  set: (key, val) => localStorage.setItem(key, val),
+  remove: (key) => localStorage.removeItem(key),
+};
+
 // ─── Trial helpers ────────────────────────────────────────────────────────
 
 /**
@@ -22,13 +33,13 @@ const TRIAL_DAYS       = 15;
  * Safe to call every launch — only writes once.
  */
 export function ensureInstallDate() {
-  if (!localStorage.getItem(INSTALL_DATE_KEY)) {
-    localStorage.setItem(INSTALL_DATE_KEY, new Date().toISOString().split("T")[0]);
+  if (!secureStore.get(INSTALL_DATE_KEY)) {
+    secureStore.set(INSTALL_DATE_KEY, new Date().toISOString().split("T")[0]);
   }
 }
 
 export function getInstallDate() {
-  return localStorage.getItem(INSTALL_DATE_KEY); // "YYYY-MM-DD" or null
+  return secureStore.get(INSTALL_DATE_KEY);
 }
 
 /**
@@ -57,15 +68,15 @@ function checkTrial() {
 // ─── Store / Read token ───────────────────────────────────────────────────
 
 export function saveToken(token) {
-  localStorage.setItem(TOKEN_KEY, token);
+  secureStore.set(TOKEN_KEY, token);
 }
 
 export function getToken() {
-  return localStorage.getItem(TOKEN_KEY);
+  return secureStore.get(TOKEN_KEY);
 }
 
 export function clearToken() {
-  localStorage.removeItem(TOKEN_KEY);
+  secureStore.remove(TOKEN_KEY);
 }
 
 // ─── Decode JWT payload (no signature verification — done on server) ───────
@@ -158,10 +169,10 @@ export async function activateLicense(licenseKey, activationUrl) {
 
 function getDeviceId() {
   const key = "sm_device_id";
-  let id = localStorage.getItem(key);
+  let id = secureStore.get(key);
   if (!id) {
     id = "dev_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-    localStorage.setItem(key, id);
+    secureStore.set(key, id);
   }
   return id;
 }

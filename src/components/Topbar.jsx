@@ -4,7 +4,7 @@ import { BackIcon, MenuIcon } from "./Icons.jsx";
 import { haptic } from "../utils/haptics.js";
 import appLogo from "../assets/logo.png";
 
-export function Topbar({ school, logo, page, goBack, openMenu }) {
+export function Topbar({ school, logo, page, goBack, openMenu, sessions, activeSessionId, onSwitchSession }) {
 
   return (
     <div className="topbar">

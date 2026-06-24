@@ -23,6 +23,13 @@ const FCM_TOKEN_SENT_KEY    = "sm_fcm_token_sent";
 const LICENSE_KEY_STORAGE   = "sm_license_token";
 const DEVICE_ID_KEY         = "sm_device_id";
 
+// ─── Secure store wrapper ────────────────────────────────────────────────
+const secureStore = {
+  get:    (key) => localStorage.getItem(key),
+  set:    (key, val) => localStorage.setItem(key, val),
+  remove: (key) => localStorage.removeItem(key),
+};
+
 /**
  * Main entry point — call this once after license check passes.
  * Safe to call every launch — skips silently if token unchanged.
@@ -41,11 +48,11 @@ export async function registerFCMToken() {
     if (!token) return;
 
     // Skip if we already sent this exact token
-    const lastSentToken = localStorage.getItem(FCM_TOKEN_SENT_KEY);
+    const lastSentToken = secureStore.get(FCM_TOKEN_SENT_KEY);
     if (lastSentToken === token) return;
 
     // Get the license key + school name from stored JWT
-    const licenseToken  = localStorage.getItem(LICENSE_KEY_STORAGE);
+    const licenseToken  = secureStore.get(LICENSE_KEY_STORAGE);
     const jwtPayload    = licenseToken ? extractJWTPayload(licenseToken) : null;
     const licenseKey    = jwtPayload?.licenseKey  || null;
     const schoolName    = jwtPayload?.schoolName  || null;
@@ -72,7 +79,7 @@ export async function registerFCMToken() {
 
     if (response.ok) {
       // Cache sent token — avoid re-sending on every launch
-      localStorage.setItem(FCM_TOKEN_SENT_KEY, token);
+      secureStore.set(FCM_TOKEN_SENT_KEY, token);
     }
   } catch {
     // Silently fail — notifications are non-critical
@@ -86,10 +93,10 @@ export async function registerFCMToken() {
  * Created on first launch; persists across app sessions.
  */
 function getOrCreateDeviceId() {
-  let id = localStorage.getItem(DEVICE_ID_KEY);
+  let id = secureStore.get(DEVICE_ID_KEY);
   if (!id) {
     id = "dev_" + Math.random().toString(36).slice(2) + Date.now().toString(36);
-    localStorage.setItem(DEVICE_ID_KEY, id);
+    secureStore.set(DEVICE_ID_KEY, id);
   }
   return id;
 }
