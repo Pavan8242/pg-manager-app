@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useRef, useState } from "react";
 import { DB } from "../db.js";
-import { money, printPage } from "../utils.js";
+import { money, printPage, sharePDF, buildHtmlDocument } from "../utils.js";
 import { haptic } from "../utils/haptics.js";
 import {
   Section,
@@ -9,6 +9,33 @@ import {
   PrereqBanner,
 } from "../components/UI.jsx";
 import { useSwipeTabs } from "../hooks/useSwipeTabs.js";
+
+/** Wraps receipt body HTML in a full print-page layout for sharing. */
+function buildReceiptPageHtml({ school, title, subtitle, bodyHtml }) {
+  const logoHtml = school?.logo
+    ? `<img src="${school.logo}" style="height:52px;width:52px;object-fit:cover;border-radius:8px;margin-right:10px;vertical-align:middle;flex-shrink:0;" />`
+    : "";
+  const now = new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+  const schoolName = school?.name || "School Manager";
+  return buildHtmlDocument(`
+    <div class="print-page">
+      <div class="print-header">
+        <div class="print-school">
+          ${logoHtml}
+          <div>
+            <div class="print-school-name">${schoolName}</div>
+            ${subtitle ? `<div class="print-school-sub">${subtitle}</div>` : ""}
+          </div>
+        </div>
+        <div class="print-title-block">
+          <div class="print-doc-title">${title}</div>
+          <div class="print-date">Printed: ${now}</div>
+        </div>
+      </div>
+      <div class="print-body">${bodyHtml}</div>
+      <div class="print-footer">${schoolName} &nbsp;·&nbsp; Generated on ${now}</div>
+    </div>`);
+}
 
 /* ── STUDENT FEE ROW ── */
 function StudentFeeRow({ student, classId, onSelect }) {
@@ -109,44 +136,56 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
     const today = new Date().toISOString().split("T")[0];
     const safeName = student.name.replace(/[^a-zA-Z0-9]/g, "_");
     const receiptNo = fee.receiptNo ? `_${fee.receiptNo}` : "";
+    const bodyHtml = buildReceiptHtml(fee, cls);
     printPage({
       schoolName: school?.name,
       schoolLogo: school?.logo,
       title: "Fee Receipt",
       subtitle: cls?.displayName,
       fileName: `Fee_Receipt_${safeName}${receiptNo}_${today}`,
-      bodyHtml: `
-        <div class="receipt-box">
-          <div class="receipt-meta">
-            <div class="receipt-meta-l"><b>Receipt #:</b> ${fee.receiptNo || "—"}</div>
-            <div class="receipt-meta-r"><b>Date:</b> ${DB.fmtDate(fee.date)}</div>
-          </div>
-          <table class="receipt-detail">
-            <tr><td>Student</td><td style="font-weight:700;">${student.name}</td></tr>
-            <tr><td>Class</td><td style="font-weight:700;">${cls?.displayName || "—"}</td></tr>
-            <tr><td>Roll No.</td><td style="font-weight:700;">${student.rollNo || "—"}</td></tr>
-            <tr><td>Parent</td><td style="font-weight:700;">${student.fatherName || student.motherName || student.guardianName || "—"}</td></tr>
-          </table>
-          <div class="receipt-amount-box">
-            <div style="display:table;width:100%;margin-bottom:6px;">
-              <div style="display:table-cell;font-weight:600;">${fee.label || fee.feeType}</div>
-              <div style="display:table-cell;text-align:right;font-size:11px;color:#555;">${fee.paymentMode || ""}</div>
-            </div>
-            <div style="display:table;width:100%;">
-              <div style="display:table-cell;font-size:13px;color:#555;vertical-align:middle;">Amount Paid</div>
-              <div style="display:table-cell;text-align:right;font-size:22px;font-weight:800;color:#1565c0;">${money(fee.paidAmount)}</div>
-            </div>
-            ${Number(fee.paidAmount) < Number(fee.totalAmount)
-              ? `<div style="font-size:11px;color:#e65100;margin-top:4px;">Balance due: ${money(Number(fee.totalAmount) - Number(fee.paidAmount))}</div>`
-              : `<div style="font-size:11px;color:#2e7d32;margin-top:4px;">&#10003; Fully paid</div>`
-            }
-          </div>
-          <div class="receipt-footer">
-            <div class="receipt-footer-l">Authorised Signature: _________________</div>
-            <div class="receipt-footer-r">Seal</div>
-          </div>
-        </div>`,
+      bodyHtml,
     });
+  }
+
+  function shareReceipt(fee) {
+    const cls = DB.getClassById(student.classId);
+    const bodyHtml = buildReceiptHtml(fee, cls);
+    const title = `Fee Receipt — ${student.name}`;
+    sharePDF(buildReceiptPageHtml({ school, title, subtitle: cls?.displayName, bodyHtml }), title);
+  }
+
+  function buildReceiptHtml(fee, cls) {
+    return `
+      <div class="receipt-box">
+        <div class="receipt-meta">
+          <div class="receipt-meta-l"><b>Receipt #:</b> ${fee.receiptNo || "—"}</div>
+          <div class="receipt-meta-r"><b>Date:</b> ${DB.fmtDate(fee.date)}</div>
+        </div>
+        <table class="receipt-detail">
+          <tr><td>Student</td><td style="font-weight:700;">${student.name}</td></tr>
+          <tr><td>Class</td><td style="font-weight:700;">${cls?.displayName || "—"}</td></tr>
+          <tr><td>Roll No.</td><td style="font-weight:700;">${student.rollNo || "—"}</td></tr>
+          <tr><td>Parent</td><td style="font-weight:700;">${student.fatherName || student.motherName || student.guardianName || "—"}</td></tr>
+        </table>
+        <div class="receipt-amount-box">
+          <div style="display:table;width:100%;margin-bottom:6px;">
+            <div style="display:table-cell;font-weight:600;">${fee.label || fee.feeType}</div>
+            <div style="display:table-cell;text-align:right;font-size:11px;color:#555;">${fee.paymentMode || ""}</div>
+          </div>
+          <div style="display:table;width:100%;">
+            <div style="display:table-cell;font-size:13px;color:#555;vertical-align:middle;">Amount Paid</div>
+            <div style="display:table-cell;text-align:right;font-size:22px;font-weight:800;color:#1565c0;">${money(fee.paidAmount)}</div>
+          </div>
+          ${Number(fee.paidAmount) < Number(fee.totalAmount)
+            ? `<div style="font-size:11px;color:#e65100;margin-top:4px;">Balance due: ${money(Number(fee.totalAmount) - Number(fee.paidAmount))}</div>`
+            : `<div style="font-size:11px;color:#2e7d32;margin-top:4px;">&#10003; Fully paid</div>`
+          }
+        </div>
+        <div class="receipt-footer">
+          <div class="receipt-footer-l">Authorised Signature: _________________</div>
+          <div class="receipt-footer-r">Seal</div>
+        </div>
+      </div>`;
   }
 
   return (

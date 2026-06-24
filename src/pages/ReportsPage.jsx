@@ -84,10 +84,23 @@ function tableHtml(headers, rows) {
   return `<table class="print-table"><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`;
 }
 
+/* ── HTML escape helper (mirrors utils.js) ── */
+function escHtml(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 /* ── builds the inner print-page HTML string for sharing ── */
 function buildPageHtml({ schoolName, schoolLogo, title, subtitle, bodyHtml }) {
+  const safeName     = escHtml(schoolName || "School Manager");
+  const safeTitle    = escHtml(title || "");
+  const safeSubtitle = subtitle ? escHtml(subtitle) : "";
   const logoHtml = schoolLogo
-    ? `<img src="${schoolLogo}" style="height:52px;width:52px;object-fit:cover;border-radius:8px;margin-right:10px;vertical-align:middle;flex-shrink:0;" />`
+    ? `<img src="${escHtml(schoolLogo)}" style="height:52px;width:52px;object-fit:cover;border-radius:8px;margin-right:10px;vertical-align:middle;flex-shrink:0;" />`
     : "";
   const now = new Date().toLocaleDateString("en-IN", {
     day: "2-digit", month: "short", year: "numeric",
@@ -98,12 +111,12 @@ function buildPageHtml({ schoolName, schoolLogo, title, subtitle, bodyHtml }) {
         <div class="print-school">
           ${logoHtml}
           <div>
-            <div class="print-school-name">${schoolName || "School Manager"}</div>
-            ${subtitle ? `<div class="print-school-sub">${subtitle}</div>` : ""}
+            <div class="print-school-name">${safeName}</div>
+            ${safeSubtitle ? `<div class="print-school-sub">${safeSubtitle}</div>` : ""}
           </div>
         </div>
         <div class="print-title-block">
-          <div class="print-doc-title">${title}</div>
+          <div class="print-doc-title">${safeTitle}</div>
           <div class="print-date">Printed: ${now}</div>
         </div>
       </div>
@@ -111,7 +124,7 @@ function buildPageHtml({ schoolName, schoolLogo, title, subtitle, bodyHtml }) {
         ${bodyHtml}
       </div>
       <div class="print-footer">
-        ${schoolName || "School Manager"} &nbsp;·&nbsp; Generated on ${now}
+        ${safeName} &nbsp;·&nbsp; Generated on ${now}
       </div>
     </div>
   `;

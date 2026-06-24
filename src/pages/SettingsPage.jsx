@@ -65,7 +65,7 @@ async function shareFile(filename, jsonString) {
 /* ─────────────────────────────────────────────
    SESSION MANAGER
 ───────────────────────────────────────────── */
-function SessionManager({ schoolId, sessions, activeSessionId, onSwitchSession, toast, refresh }) {
+function SessionManager({ schoolId, sessions, activeSessionId, onSwitchSession, toast, refresh, askConfirm }) {
   const [showNew,  setShowNew]  = useState(false);
   const [newName,  setNewName]  = useState("");
   const [newStart, setNewStart] = useState("");
@@ -101,11 +101,16 @@ function SessionManager({ schoolId, sessions, activeSessionId, onSwitchSession, 
 
   function deleteSession(s) {
     if (s.isDefault) return toast("Default session cannot be deleted");
-    if (!window.confirm(`Delete session "${s.name}"? All data in this session will be lost.`)) return;
-    if (s.id === activeSessionId) onSwitchSession(schoolId);
-    DB.deleteSession(s.id);
-    toast("Session deleted");
-    refresh();
+    askConfirm(
+      "Delete Session",
+      `Delete "${s.name}"? All data in this session will be permanently lost.`,
+      () => {
+        if (s.id === activeSessionId) onSwitchSession(schoolId);
+        DB.deleteSession(s.id);
+        toast("Session deleted");
+        refresh();
+      },
+    );
   }
 
   return (
@@ -241,7 +246,7 @@ function SessionManager({ schoolId, sessions, activeSessionId, onSwitchSession, 
 /* ─────────────────────────────────────────────
    BACKUP CARD
 ───────────────────────────────────────────── */
-function BackupCard({ toast, logout }) {
+function BackupCard({ toast, logout, askConfirm }) {
   const [exporting,   setExporting]   = useState(false);
   const [importing,   setImporting]   = useState(false);
   const [autoEnabled, setAutoEnabled] = useState(isAutoBackupEnabled);
@@ -349,23 +354,28 @@ function BackupCard({ toast, logout }) {
     const file = e.target.files?.[0];
     if (!file) return;
     e.target.value = "";
-    if (!window.confirm("This will OVERWRITE all current data with the backup.\n\nAre you sure?")) return;
-    setImporting(true);
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      try {
-        const data = JSON.parse(ev.target.result);
-        DB.importBackup(data);
-        toast("✓ Backup restored — please login again");
-        logout(true);
-      } catch {
-        toast("Invalid backup file — could not restore");
-      } finally {
-        setImporting(false);
-      }
-    };
-    reader.onerror = () => { toast("Could not read file"); setImporting(false); };
-    reader.readAsText(file);
+    askConfirm(
+      "Restore Backup",
+      "This will OVERWRITE all current data with the backup. Are you sure?",
+      () => {
+        setImporting(true);
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            DB.importBackup(data);
+            toast("✓ Backup restored — please login again");
+            logout(true);
+          } catch {
+            toast("Invalid backup file — could not restore");
+          } finally {
+            setImporting(false);
+          }
+        };
+        reader.onerror = () => { toast("Could not read file"); setImporting(false); };
+        reader.readAsText(file);
+      },
+    );
   }
 
   return (
@@ -771,7 +781,7 @@ function LicenseCard({ licenseStatus, onActivated, toast }) {
 export function SettingsPage({
   school, updateSchool, toast, logout,
   sessions = [], activeSessionId, onSwitchSession, schoolId, refresh,
-  licenseStatus, onLicenseActivated,
+  licenseStatus, onLicenseActivated, askConfirm,
 }) {
   const [name,       setName]       = useState(school.name);
   const [logo,       setLogo]       = useState(school.logo || "");
@@ -830,6 +840,7 @@ export function SettingsPage({
         onSwitchSession={onSwitchSession}
         toast={toast}
         refresh={refresh}
+        askConfirm={askConfirm}
       />
 
       {/* School profile */}
@@ -857,7 +868,7 @@ export function SettingsPage({
       </div>
 
       {/* Backup */}
-      <BackupCard toast={toast} logout={logout} />
+      <BackupCard toast={toast} logout={logout} askConfirm={askConfirm} />
 
       {/* Danger zone */}
       <div className="card">

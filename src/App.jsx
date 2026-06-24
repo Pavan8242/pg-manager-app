@@ -346,6 +346,7 @@ export function App() {
                 refresh={refresh}
                 licenseStatus={currentLicenseStatus}
                 onLicenseActivated={refresh}
+                askConfirm={askConfirm}
               />
             )}
           </div>
