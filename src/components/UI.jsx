@@ -119,6 +119,7 @@ export function Input({
   onChange,
   type = "text",
   placeholder = "",
+  maxLength,
 }) {
   return (
     <Field label={label}>
@@ -127,6 +128,7 @@ export function Input({
         type={type}
         value={value ?? ""}
         placeholder={placeholder}
+        maxLength={maxLength}
         onChange={(e) => onChange(e.target.value)}
       />
     </Field>
@@ -137,6 +139,8 @@ export function Input({
 export function SuggestInput({ label, value, onChange, suggestions = [], placeholder = "" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  // Track touch start position to distinguish tap vs scroll
+  const touchStartY = useRef(0);
 
   // Filter suggestions by current input — case-insensitive, exclude exact match
   const filtered = useMemo(() => {
@@ -172,8 +176,16 @@ export function SuggestInput({ label, value, onChange, suggestions = [], placeho
                 key={s}
                 type="button"
                 className="suggest-option"
-                onPointerDown={(e) => {
-                  e.preventDefault(); // keep focus on input so blur doesn't close first
+                // Record Y on touch start
+                onTouchStart={(e) => { touchStartY.current = e.touches[0].clientY; }}
+                // Only select if finger didn't scroll (moved <8px vertically)
+                onTouchEnd={(e) => {
+                  const dy = Math.abs(e.changedTouches[0].clientY - touchStartY.current);
+                  if (dy < 8) { onChange(s); setOpen(false); }
+                }}
+                // Mouse click fallback (desktop / dev mode)
+                onMouseDown={(e) => {
+                  e.preventDefault(); // prevent input blur
                   onChange(s);
                   setOpen(false);
                 }}

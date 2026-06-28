@@ -67,8 +67,12 @@ export function StudentsPage({ tick, openSheet }) {
   }
 
   const filterIdx = filterTabs.indexOf(classFilter);
-  const prevClass = filterIdx > 0 ? (filterIdx === 1 ? "All" : classes.find((c) => c.id === filterTabs[filterIdx - 1])?.displayName) : null;
-  const nextClass = filterIdx < filterTabs.length - 1 ? (filterIdx + 1 === 0 ? "All" : classes.find((c) => c.id === filterTabs[filterIdx + 1])?.displayName || "All") : null;
+  const prevClass = filterIdx > 0
+    ? (filterIdx === 1 ? "All" : classes.find((c) => c.id === filterTabs[filterIdx - 1])?.displayName)
+    : null;
+  const nextClass = filterIdx < filterTabs.length - 1
+    ? (filterTabs[filterIdx + 1] === "" ? "All" : classes.find((c) => c.id === filterTabs[filterIdx + 1])?.displayName ?? "All")
+    : null;
 
   return (
     <div onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>

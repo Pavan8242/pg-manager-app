@@ -6,13 +6,14 @@
  *
  * Permissions handled:
  *   1. POST_NOTIFICATIONS  — push notifications + download notifications (Android 13+)
- *   2. READ/WRITE_EXTERNAL_STORAGE — saving PDFs & backups to Documents (Android ≤ 12)
+ *   2. CAMERA              — taking student photos directly from the camera
+ *   3. READ/WRITE_EXTERNAL_STORAGE — saving PDFs & backups to Documents (Android ≤ 12)
  *      Android 13+ uses scoped storage — no permission needed for app-specific dirs.
  */
 
 import { Capacitor } from "@capacitor/core";
 
-const PERMS_ASKED_KEY = "sm_permissions_asked_v1";
+const PERMS_ASKED_KEY = "sm_permissions_asked_v2"; // bumped so camera prompt shows on existing installs
 
 /**
  * Request all necessary runtime permissions once after login.
@@ -52,7 +53,24 @@ export async function requestAppPermissions(onNotificationsGranted) {
     onNotificationsGranted?.();
   }
 
-  // ── 2. Storage permission (Android 6 – 12 only) ───────────────────────
+  // ── 2. Camera permission ──────────────────────────────────────────────
+  // Needed for taking student photos directly with the device camera.
+  // Android 6+ requires this at runtime. The WebView <input capture> tag
+  // will silently fail without it.
+  try {
+    // Use Capacitor Camera plugin just to request the permission —
+    // we don't use the plugin for capture itself (we use <input capture>)
+    const { Camera } = await import("@capacitor/camera");
+    const camPerms = await Camera.checkPermissions();
+    if (camPerms.camera !== "granted") {
+      await Camera.requestPermissions({ permissions: ["camera"] });
+    }
+  } catch (err) {
+    // Plugin not available or permission already handled by OS — ignore
+    console.debug("Camera permission request skipped:", err?.message);
+  }
+
+  // ── 3. Storage permission (Android 6 – 12 only) ───────────────────────
   // Android 13+ (API 33+) uses scoped storage — apps can write to their
   // own Documents sub-folder without any permission. On Android 6–12 we
   // need WRITE_EXTERNAL_STORAGE to write to the shared Documents folder.

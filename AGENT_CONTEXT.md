@@ -1,21 +1,15 @@
 # School Manager — Agent Context File
 
-> This file is the single source of truth for any AI agent working on this codebase.
-> Reading this file is sufficient to understand the full app — architecture, data model,
-> UI patterns, conventions, and module-by-module behaviour. No need to read source files
-> to get started; use this file first, then dive into specific files only when making changes.
+> Single source of truth for any AI agent working on this codebase.
+> All source files have been read. This file reflects the actual current state.
 
 ---
 
 ## 1. What This App Is
 
-**School Manager** is a fully offline, mobile-first school administration app.
-It runs as a native Android app (via Capacitor) and also works in any modern browser.
-There is **zero backend, zero network calls, zero authentication server** — everything
-lives in `localStorage` on the device.
-
-Target users: small Indian schools (primary/secondary). Single admin per school.
-Language: English. Currency: Indian Rupee (₹).
+**School Manager** — fully offline, mobile-first school administration app.
+Runs as native Android (Capacitor) and browser. Zero backend during normal use.
+Target: small Indian schools. Single admin per school. Currency: INR (₹).
 
 ---
 
@@ -23,689 +17,539 @@ Language: English. Currency: Indian Rupee (₹).
 
 | Layer | Technology |
 |---|---|
-| UI framework | React 19 (functional components + hooks only) |
-| Build tool | Vite 6 |
-| Mobile wrapper | Capacitor 8 (Android target) |
-| Styling | Single custom CSS file (`css/app.css`) — **no Tailwind, no CSS modules, no UI library** |
-| Icons | Inline SVG paths only — **no icon library imports** |
+| UI | React 19 (functional + hooks only) |
+| Build | Vite 6 |
+| Mobile | Capacitor 8 (Android) |
+| Styling | Single CSS file `css/app.css` — no Tailwind, no CSS modules |
+| Icons | `react-icons/fi` for utility icons; custom SVG for module icons |
 | Storage | `localStorage` exclusively via `src/db.js` singleton |
-| State | Local `useState` + `tick` integer refresh pattern — no Redux, no Context API, no Zustand |
-| Routing | None — single-page, page shown by `page` state string in `App.jsx` |
+| State | Local `useState` + `tick` refresh pattern — no Redux, no Context, no Zustand |
+| Routing | None — `page` string in `App.jsx` |
 
 **App ID:** `com.schoolmanager.app`
 **Entry:** `src/main.jsx` → `src/App.jsx`
-**Build output:** `dist/`
-**Commands:** `npm run dev` (local dev), `npm run build` (production), `npm run sync` (build + cap sync android)
+**Commands:** `npm run dev` | `npm run build` | `npm run sync`
+
 
 ---
 
 ## 3. File Structure
 
 ```
-schoolApp/
-├── src/
-│   ├── App.jsx                  # Root component, all state, routing, session management
-│   ├── main.jsx                 # React entry point
-│   ├── db.js                    # ALL localStorage access — single DB singleton
-│   ├── utils.js                 # money(), readImage(), optionList()
-│   ├── constants.js             # RUPEE, PAGES, PAGE_TITLES, suggestion lists, category lists
-│   ├── components/
-│   │   ├── Auth.jsx             # Login / register school screen
-│   │   ├── Topbar.jsx           # Top navigation bar + session switcher dropdown
-│   │   ├── SideDrawer.jsx       # Slide-in navigation drawer
-│   │   ├── Dashboard.jsx        # Home screen grid, long-press drag-to-reorder tiles
-│   │   ├── SheetHost.jsx        # All bottom sheet / modal forms (central form hub)
-│   │   ├── UI.jsx               # Shared UI primitives (see §7)
-│   │   └── Icons.jsx            # SVG icon components (BackIcon, SearchSvg, etc.)
-│   ├── pages/
-│   │   ├── ActivationPage.jsx   # License key entry screen
-│   │   ├── ClassesPage.jsx      # Class list + class detail with student sub-list
-│   │   ├── StudentsPage.jsx     # Student list + search + swipe-to-filter
-│   │   ├── StaffPage.jsx        # Staff list + payroll/teaching stats
-│   │   ├── FeesPage.jsx         # Fee collection + per-student fee detail overlay
-│   │   ├── ExpensesPage.jsx     # Income/Expense tracking (no budget)
-│   │   ├── AttendancePage.jsx   # Mark attendance + calendar view per student
-│   │   ├── ExamsPage.jsx        # Exam CRUD + marks entry
-│   │   ├── ReportsPage.jsx      # 7 tabbed reports + CSV export + print report card
-│   │   ├── HolidaysPage.jsx     # Holiday calendar + list + upcoming holidays
-│   │   └── SettingsPage.jsx     # School profile, sessions, password, backup/restore
-│   ├── hooks/
-│   │   └── useSwipeTabs.js      # Reusable horizontal swipe hook used in FeesPage
-│   └── utils/
-│       ├── license.js           # License check / trial logic
-│       ├── fcm.js               # FCM token registration for push notifications
-│       ├── haptics.js           # Haptic feedback utility (navigator.vibrate wrapper)
-│       ├── autoBackup.js        # Daily auto-backup to device Documents
-│       └── googleDrive.js       # Google Drive OAuth + backup upload
-├── css/
-│   └── app.css                  # All styles — single file, ~1900+ lines
-├── cloudflare/worker/           # License activation Cloudflare Worker (separate deploy)
-├── firebase/                    # Firebase functions stub (unused in current build)
-├── public/img/logo.png
-├── index.html
-├── vite.config.js
-├── capacitor.config.json
-└── package.json
+src/
+├── App.jsx                  # Root — all state, routing, session/license management
+├── main.jsx                 # React entry (DevErrorBoundary wrapper)
+├── db.js                    # ALL localStorage access — single DB singleton
+├── utils.js                 # money(), readImage(), saveImageToFile(), optionList(),
+│                            # printPage(), printPDF(), sharePDF(), buildHtmlDocument()
+├── constants.js             # RUPEE, ACTIVATION_URL, REGISTER_TOKEN_URL, GOOGLE_CLIENT_ID,
+│                            # PAGE_TITLES, all suggestion lists, category lists
+├── components/
+│   ├── Auth.jsx             # Login/Register/ForgotPassword + OnboardingWizard
+│   ├── Dashboard.jsx        # Welcome card + drag-to-reorder module grid (long-press 400ms)
+│   ├── Icons.jsx            # Module SVG icons + utility icons (FiSearch, FiMenu, etc.)
+│   ├── SheetHost.jsx        # All bottom-sheet forms (central form hub)
+│   ├── SideDrawer.jsx       # Slide-in nav drawer + DrawerIcon + PlanCard
+│   ├── Topbar.jsx           # Top bar: logo/back + school name + hamburger
+│   └── UI.jsx               # All shared primitives (see §7)
+├── pages/
+│   ├── ActivationPage.jsx   # License key entry screen
+│   ├── AttendancePage.jsx   # Mark P/A/L + personal calendars + staff tab
+│   ├── ClassesPage.jsx      # Class list → class detail with student sub-list
+│   ├── ExamsPage.jsx        # Exam CRUD; delete = trash icon on card (not in sheet)
+│   ├── ExpensesPage.jsx     # Income/Expense; two add buttons; month+category filter
+│   ├── FeesPage.jsx         # Fee collection + per-student overlay + concessions
+│   ├── HolidaysPage.jsx     # Calendar + upcoming + full list + inline HolidayForm
+│   ├── ReportsPage.jsx      # 7-tab reports + PDF download + share
+│   ├── SettingsPage.jsx     # Sessions, profile, password, backup, license, legal
+│   ├── StaffPage.jsx        # Staff list + stats; edit via SheetHost
+│   └── StudentsPage.jsx     # Student list + search + class filter chips
+├── hooks/
+│   └── useSwipeTabs.js      # Horizontal swipe with drag-follow + slide transition
+└── utils/
+    ├── autoBackup.js        # Daily auto-backup (local Filesystem + Google Drive)
+    ├── fcm.js               # FCM token registration to Cloudflare Worker
+    ├── googleDrive.js       # Google OAuth2 implicit grant + Drive upload
+    ├── haptics.js           # haptic("light"|"medium"|"heavy") — Capacitor + vibrate fallback
+    ├── license.js           # Trial check, JWT decode, checkLicense(), activateLicense()
+    └── permissions.js       # One-time runtime permission request (notifications + storage)
 ```
+
 
 ---
 
 ## 4. Data Architecture — `src/db.js`
 
-### Core pattern
-
-`db.js` exports a single IIFE singleton `DB`. **All reads and writes go through DB methods — never access `localStorage` directly anywhere else.**
-
-```js
-import { DB } from "../db.js";
-```
-
-### School context
-
-```js
-DB.setSchool(id)      // sets active namespace — MUST be called before any data read/write
-DB.getSchoolId()      // returns current active namespace id
-```
+Single IIFE singleton `DB`. **Never access `localStorage` directly anywhere else.**
 
 ### Key namespacing
+Every data key: `{activeId}_{tableName}`.
+`activeId` = school's own id (default session) OR session id (non-default session).
 
-Every data key is prefixed: `{activeId}_{tableName}`.
-`activeId` is either the **school's own id** (default session) or a **session id** (non-default session).
-Switching sessions just changes which prefix DB uses — all data is isolated per session.
+### Tables
 
-### Tables (localStorage keys after prefix)
+| Key | Shape |
+|---|---|
+| `classes` | `[{ id, name, section, displayName }]` |
+| `students` | `[{ id, classId, name, rollNo, pen, gender, bloodGroup, dob, admissionDate, aadhaar, fatherName, fatherMobile, motherName, motherMobile, guardianName, guardianMobile, socialCategory, minority, disability, bpl, scholarship, medium, address, photo }]` |
+| `staff` | `[{ id, name, staffType, designation, salary, mobile, email, qualification, joinDate, aadhaar, bankAccount, address }]` |
+| `feeStructure` | `[{ id, classId, feeType, label, amount }]` |
+| `fees` | `[{ id, studentId, structureId, label, feeType, totalAmount, paidAmount, date, receiptNo, paymentMode }]` |
+| `concessions` | `[{ id, studentId, label, amount, note }]` |
+| `expenses` | `[{ id, type, title, category, amount, date, paymentMode, vendor, receiptNo, note }]` — `type`: "expense"\|"income" only |
+| `attendance` | `[{ classId, date, records: [{studentId, status}] }]` — status: "P"/"A"/"L" |
+| `staffAttendance` | `[{ date, records: [{staffId, status}] }]` |
+| `exams` | `[{ id, classId, name, type, maxMark, passMark, subjects:[] }]` |
+| `marks` | `[{ id, studentId, examId, subject, obtained }]` |
+| `holidays` | `[{ id, name, startDate, endDate, type, note }]` — legacy may have `date` field |
+| `dashboardOrder` | `["classes","fees",...]` |
 
-| Key | Shape | Description |
-|---|---|---|
-| `classes` | `[{ id, name, section, displayName }]` | School classes |
-| `students` | `[{ id, classId, name, rollNo, pen, gender, bloodGroup, dob, admissionDate, aadhaar, fatherName, fatherMobile, motherName, motherMobile, guardianName, guardianMobile, socialCategory, minority, disability, bpl, scholarship, medium, address, photo }]` | `photo` is base64 JPEG ≤300×300 |
-| `staff` | `[{ id, name, staffType, designation, salary, mobile, email, qualification, joinDate, aadhaar, bankAccount, address }]` | `staffType`: "Teaching" \| "Non-Teaching" |
-| `feeStructure` | `[{ id, classId, feeType, label, amount }]` | What a class owes — defines the fee structure |
-| `fees` | `[{ id, studentId, structureId, label, feeType, totalAmount, paidAmount, date, receiptNo, paymentMode }]` | Actual payment records |
-| `concessions` | `[{ id, studentId, label, amount, note }]` | Per-student fee discounts/concessions |
-| `expenses` | `[{ id, type, title, category, amount, date, paymentMode, vendor, receiptNo, note }]` | `type`: "expense" \| "income" only (budget removed) |
-| `attendance` | `[{ classId, date, records: [{ studentId, status }] }]` | One doc per class+date. `status`: "P" / "A" / "L" |
-| `staffAttendance` | `[{ date, records: [{ staffId, status }] }]` | One doc per date |
-| `exams` | `[{ id, classId, name, type, maxMark, passMark, subjects: [] }]` | `type`: "Unit Test" \| "Half Yearly" \| "Annual" |
-| `marks` | `[{ id, studentId, examId, subject, obtained }]` | Individual subject marks |
-| `holidays` | `[{ id, name, startDate, endDate, type, note }]` | `type`: National/Regional/State/School/Other. Legacy records may have `date` instead of `startDate`/`endDate` — always normalise with `normalise(h)` in HolidaysPage |
-| `dashboardOrder` | `["classes","students",...]` | Ordered array of page IDs for dashboard tile grid |
+**Global (no prefix):** `schools`, `sessions`, `activeSession`
 
-### Global tables (no school prefix)
-
-| Key | Shape | Description |
-|---|---|---|
-| `schools` | `[{ id, name, username, password, logo }]` | All registered schools |
-| `sessions` | `[{ id, schoolId, name, isDefault, startDate, endDate }]` | Academic sessions per school |
-| `activeSession` | `{ [schoolId]: sessionId }` | Which session is active per school |
-
-### Key DB methods
+### Key DB methods (actual signatures from source)
 
 ```js
+DB.setSchool(id) / DB.getSchoolId()
+DB.uid() / DB.today() / DB.fmtDate(d) / DB.thisMonth() / DB.getGrade(pct)
 // Classes
-DB.getClasses()
-DB.getClassById(id)
-DB.addClass(data)
-DB.updateClass(id, data)
-DB.deleteClass(id)             // cascades: students, feeStructure, attendance, exams, marks
-
+DB.getClasses() / DB.getClassById(id) / DB.addClass(data)
+DB.updateClass(id, data) / DB.deleteClass(id)  // cascades: students, feeStructure, attendance, exams, marks
 // Students
-DB.getStudents()
-DB.getStudentById(id)
-DB.getStudentsByClass(classId)
-DB.addStudent(data)
-DB.updateStudent(id, data)
-DB.deleteStudent(id)           // cascades: fees, concessions, marks
-
+DB.getStudents() / DB.getStudentById(id) / DB.getStudentsByClass(cid)
+DB.addStudent(data) / DB.updateStudent(id, data) / DB.deleteStudent(id)  // cascades: fees, concessions, marks
 // Staff
-DB.getStaff()
-DB.getStaffById(id)
-DB.addStaff(data)
-DB.updateStaff(id, data)
-DB.deleteStaff(id)
-
+DB.getStaff() / DB.getStaffById(id) / DB.addStaff(data)
+DB.updateStaff(id, data) / DB.deleteStaff(id)
 // Fee structure
-DB.getFeeStructureByClass(classId)
-DB.addFeeStructure(data)
-DB.updateFeeStructure(id, data)
-DB.deleteFeeStructure(id)
-
-// Fee collection
-DB.getFeesByStudent(studentId)
-DB.addFee(data)
-DB.deleteFee(id)
-
-// Concessions / discounts
-DB.getConcessions()
-DB.getConcessionsByStudent(studentId)
-DB.addConcession(data)         // data: { studentId, label, amount, note }
-DB.updateConcession(id, data)
-DB.deleteConcession(id)
-
-// Expenses / income
-DB.getExpenses()
-DB.getExpenseById(id)
-DB.addExpense(data)
-DB.updateExpense(id, data)
-DB.deleteExpense(id)
-
+DB.getFeeStructure() / DB.getFeeStructureByClass(cid)
+DB.addFeeStructure(data) / DB.updateFeeStructure(id, data) / DB.deleteFeeStructure(id)
+// Fees
+DB.getFees() / DB.getFeesByStudent(sid) / DB.addFee(data) / DB.deleteFee(id)
+// Concessions
+DB.getConcessions() / DB.getConcessionsByStudent(sid)
+DB.addConcession(data) / DB.updateConcession(id, data) / DB.deleteConcession(id)
+// Expenses
+DB.getExpenses() / DB.getExpenseById(id)
+DB.addExpense(data) / DB.updateExpense(id, data) / DB.deleteExpense(id)
 // Attendance
-DB.getAttByClassDate(classId, date)       // returns single record or null
-DB.getAttByClassMonth(classId, month)     // month = "YYYY-MM", returns array
-DB.saveAttendance(classId, date, records) // upsert
-
-DB.getStaffAttByDate(date)
-DB.saveStaffAttendance(date, records)     // upsert
-
-// Exams & marks
-DB.getExams()
-DB.getExamsByClass(classId)
-DB.getExamById(id)
-DB.addExam(data)
-DB.updateExam(id, data)
-DB.deleteExam(id)              // cascades: marks
+DB.getAttendance() / DB.getAttByClassDate(cid, date) / DB.getAttByClassMonth(cid, month)
+DB.saveAttendance(classId, date, records)
+DB.getStaffAttendance() / DB.getStaffAttByDate(date) / DB.saveStaffAttendance(date, records)
+// Exams & Marks
+DB.getExams() / DB.getExamById(id) / DB.getExamsByClass(cid)
+DB.addExam(data) / DB.updateExam(id, data) / DB.deleteExam(id)  // cascades: marks
 DB.copyExam(examId, targetClassId)
-DB.getMarksByStudentExam(studentId, examId)
-DB.saveMark(data)              // upsert by studentId+examId+subject
-DB.deleteMark(id)
-
+DB.getMarks() / DB.getMarksByExam(eid) / DB.getMarksByStudentExam(sid, eid)
+DB.saveMark(data) / DB.deleteMark(id)
 // Holidays
-DB.getHolidays()
-DB.addHoliday(data)
-DB.updateHoliday(id, data)
-DB.deleteHoliday(id)
-
-// Academic sessions
-DB.getSessions()
-DB.addSession({ schoolId, name, startDate, endDate })
-DB.updateSession(id, data)
-DB.deleteSession(id)                          // cleans up all session-scoped data keys
-DB.setActiveSession(schoolId, sessionId)
-DB.getActiveSessionId(schoolId)
-DB.getSessionsBySchool(schoolId)
-DB.copySessionData(fromSessionId, toSessionId) // copies: classes, students, staff, feeStructure
-DB.ensureDefaultSession(schoolId)             // call on login; creates default session record
-
-// Utilities
-DB.uid()                        // collision-resistant id
-DB.today()                      // "YYYY-MM-DD"
-DB.fmtDate("YYYY-MM-DD")       // "DD/MM/YYYY"
-DB.thisMonth()                  // "YYYY-MM"
-DB.getGrade(pct)                // { g: "A+", cls: "badge-green" }
-DB.exportBackup()               // full JSON snapshot
-DB.importBackup(json)           // restore from JSON
-DB.getDashboardOrder()
-DB.saveDashboardOrder(order)
+DB.getHolidays() / DB.addHoliday(data) / DB.updateHoliday(id, data) / DB.deleteHoliday(id)
+// Sessions
+DB.getSessions() / DB.addSession(data) / DB.updateSession(id, data) / DB.deleteSession(id)
+DB.setActiveSession(schoolId, sessionId) / DB.getActiveSessionId(schoolId)
+DB.getSessionsBySchool(schoolId) / DB.copySessionData(fromId, toId)
+DB.ensureDefaultSession(schoolId)
+// Dashboard
+DB.getDashboardOrder() / DB.saveDashboardOrder(order)
+// Backup
+DB.exportBackup() / DB.importBackup(data)
+// Schools
+DB.getSchools() / DB.addSchool(data) / DB.updateSchool(id, data) / DB.deleteSchool(id)
 ```
+
 
 ---
 
 ## 5. State & Refresh Pattern
 
-No global state store. State flows from `App.jsx`:
-
 ```
-App.jsx
-  tick           — integer, incremented by refresh()
-  school         — current school object
-  activeSession  — current session/namespace id
-  page           — current page string
-  sheet          — current bottom sheet descriptor or null
-  confirm        — confirm dialog state or null
-  toast          — toast message string
-```
-
-`refresh()` = `setTick(v => v + 1)`. Pages re-read from DB inside `useMemo(..., [tick])`.
-
-```js
-// Pattern used in every page:
-const students = useMemo(() => DB.getStudents(), [tick]);
+App.jsx state:
+  school          — current school object { id, name, username, password, logo, ... }
+  authView        — "start"|"login"|"setup"|"forgot"
+  page            — current page string e.g. "dashboard", "fees"
+  drawer          — boolean (SideDrawer open)
+  sheet           — null | { type, item?, prefill?, entryType? }
+  toast           — string message
+  tick            — integer, incremented by refresh()
+  confirm         — null | { title, message, onConfirm }
+  activeSession   — current session id (string)
+  onboardingSchool — null | school object (shows OnboardingWizard after first school creation)
+  licenseStatus   — "ok" | "invalid"
+  licenseReason   — "" | "trial_expired" | "expired" | "invalid"
 ```
 
-After any DB mutation → call `refresh()` → tick increments → all useMemo hooks re-run.
+`refresh()` = `setTick(v => v + 1)`. Every DB read in pages uses `useMemo(..., [tick])`.
+
+`pageProps` passed to all pages: `{ tick, refresh, toast: notify, openSheet: setSheet, askConfirm }`
+
+Note: Some pages use only a subset (StaffPage, StudentsPage only need `tick` and `openSheet`).
 
 ---
 
-## 6. Navigation & Routing
-
-No router library. Navigation is a `page` string in `App.jsx`.
+## 6. Navigation
 
 ```js
-navigateTo("fees")       // sets page state
-navigateTo("dashboard")  // goes home
+navigateTo("fees")        // sets page state — skips if already on that page
+navigateTo("dashboard")   // go home
 ```
 
-`pageProps` passed to all pages:
-```js
-{ tick, refresh, toast: notify, openSheet: setSheet, askConfirm }
-```
+Android back button priority: close confirm → close sheet → close drawer → go to dashboard → exit (double-press).
 
-> **Note:** Some pages only destructure the props they actually use. Pages where delete
-> has moved fully into the edit sheet (StudentsPage, StaffPage) only need `tick` and
-> `openSheet` from pageProps.
-
-Android hardware back button priority (App.jsx): close confirm → close sheet → close drawer → go to dashboard → exit (double press).
+Dashboard stays permanently mounted (hidden via CSS class) to prevent logo GPU texture corruption.
 
 ---
 
-## 7. UI Component Library — `src/components/UI.jsx`
+## 7. UI Primitives — `src/components/UI.jsx`
 
-All reusable UI primitives. **Never use raw HTML inputs/selects — use these.**
+| Component | Key Props |
+|---|---|
+| `<Section title>` | `title`, `children` (right-side slot) |
+| `<Input>` | `label`, `value`, `onChange(val)`, `type`, `placeholder` |
+| `<Field label>` | `label`, `children` |
+| `<Select>` | `value`, `onChange(val)`, `options:[{value,label}]` — custom dropdown |
+| `<SuggestInput>` | `label`, `value`, `onChange`, `suggestions[]`, `placeholder` |
+| `<TwoSelects>` | `aLabel,aValue,aSet,aOptions, bLabel,bValue,bSet,bOptions` |
+| `<ImageUpload>` | `image`, `label`, `onChange`, `round` |
+| `<StatCard>` | `label`, `value`, `cls` ("green"/"orange"/"red"/"") |
+| `<ListItem>` | `avatar`, `title`, `sub`, `extra`, `actions`, `onClick` |
+| `<AttRow>` | `avatar`, `name`, `sub`, `status`, `setStatus`, `onClick` |
+| `<Empty>` | `title`, `sub`, `icon` (SVG path d string) |
+| `<PrereqBanner>` | `message`, `action`, `onAction` |
+| `<RptTable>` | `headers[]`, `rows[][]` |
+| `<Search>` | `value`, `onChange`, `placeholder` |
+| `<ConfirmDialog>` | `title`, `message`, `onConfirm`, `onCancel` |
+| `<Toast>` | `message` |
+| `<DetailCell>` | `label`, `value` |
 
-| Component | Props | Use for |
-|---|---|---|
-| `<Section title>` | `title`, `children` | Page section header with right-side action slot |
-| `<Input>` | `label`, `value`, `onChange`, `type`, `placeholder` | Text/number/date/email inputs. `onChange` receives value string (not event) |
-| `<Field label>` | `label`, `children` | Label wrapper for custom inputs |
-| `<Select>` | `value`, `onChange`, `options: [{value, label}]` | Custom dropdown. `onChange` receives value string |
-| `<SuggestInput>` | `label`, `value`, `onChange`, `suggestions`, `placeholder` | Text input with autocomplete dropdown |
-| `<TwoSelects>` | `aLabel,aValue,aSet,aOptions, bLabel,bValue,bSet,bOptions` | Two selects in a 2-column grid |
-| `<ImageUpload>` | `image`, `label`, `onChange`, `round` | Photo upload with preview |
-| `<StatCard>` | `label`, `value`, `cls` | Coloured stat box. `cls`: "green" / "orange" / "red" / "" |
-| `<ListItem>` | `avatar`, `title`, `sub`, `extra`, `actions`, `onClick` | Standard list row |
-| `<AttRow>` | `avatar`, `name`, `sub`, `status`, `setStatus` | Attendance row with P/A/L toggle |
-| `<Empty>` | `title`, `sub`, `icon` | Empty state. `icon` is SVG path `d` string |
-| `<PrereqBanner>` | `message`, `action`, `onAction` | Orange prerequisite warning banner |
-| `<RptTable>` | `headers`, `rows` | Report table |
-| `<Search>` | `value`, `onChange`, `placeholder` | Search bar |
-| `<ConfirmDialog>` | `title`, `message`, `onConfirm`, `onCancel` | Destructive action confirm |
-| `<Toast>` | `message` | Bottom toast notification |
-| `<DetailCell>` | `label`, `value` | Key-value cell for profile views |
+**`optionList(items, placeholder)`** from `utils.js` → `[{value: item.id, label: item.displayName||item.name}]`
 
-**`<Select>` options format:**
-```js
-[{ value: "someId", label: "Display Name" }]
-// Helper for entity arrays:
-optionList(DB.getClasses(), "-- Select Class --")
-```
-
-**`.icon-btn` pattern** — used on list item actions instead of text buttons:
+**Icon buttons:**
 ```jsx
-<button className="icon-btn" title="Edit" onClick={...}>
-  <svg ...>...</svg>
-</button>
-// Danger variant:
-<button className="icon-btn icon-btn-danger" ...>
+<button className="icon-btn" title="Edit" onClick={...}><svg .../></button>
+<button className="icon-btn icon-btn-danger" ...>   // red trash variant
 ```
+
 
 ---
 
-## 8. Bottom Sheet System — `src/components/SheetHost.jsx`
+## 8. SheetHost — `src/components/SheetHost.jsx`
 
-All create/edit forms open as bottom sheets controlled by `sheet` state in `App.jsx`.
-
-```js
-openSheet({ type: "student" })                         // add new
-openSheet({ type: "student", item: studentObj })       // edit existing
-openSheet({ type: "feeCollect", prefill: { classId, studentId } })
-openSheet({ type: "concession", prefill: { studentId, studentName } })
-openSheet({ type: "concession", item: concessionObj, prefill: { studentId, studentName } })
-```
-
-**Available sheet types:**
+All forms as bottom sheets via `openSheet({ type, ...options })`.
 
 | type | Title | Notes |
 |---|---|---|
-| `class` | Add / Edit Class | Edit mode includes "Delete Class" button at bottom |
-| `student` | Add / Edit Student | Edit mode includes "Delete Student" button at bottom |
-| `studentProfile` | Student Profile | Read-only detail view |
-| `staff` | Add / Edit Staff | Edit mode includes "Delete Staff" button at bottom |
-| `staffProfile` | Staff Profile | Read-only detail view |
-| `feeStructure` | Fee Structure | Manage fee items per class + copy to another class |
-| `feeCollect` | Collect Fee | Record payment; uses `prefill.classId` + `prefill.studentId` |
-| `concession` | Add / Edit Concession | Per-student fee discount with label, amount, note |
-| `expense` | Add / Edit Expense | `entryType`: "income" or "expense" (no budget type) |
+| `class` | Add/Edit Class | Delete button in edit mode |
+| `student` | Add/Edit Student | Delete button in edit mode; supports `prefill.classId` |
+| `studentProfile` | Student Profile | Read-only |
+| `staff` | Add/Edit Staff | Delete button in edit mode |
+| `staffProfile` | Staff Profile | Read-only |
+| `feeStructure` | Fee Structure | Manage items per class; inline edit rows; copy to another class |
+| `feeCollect` | Collect Fee | `prefill: { classId, studentId }` |
+| `concession` | Add/Edit Concession | `prefill: { studentId, studentName }` |
+| `expense` | Add/Edit Entry | `entryType: "income"|"expense"` for new entries |
 | `examCreate` | Create Exam | Class + name + subjects + marks config |
-| `examCopy` | Copy Exam | Copies exam structure to another class |
-| `marks` | Enter Marks | Per-student marks entry |
-| `viewMarks` | View Marks | Read-only marks summary |
+| `examCopy` | Copy Exam | Copies exam to another class |
+| `marks` | Enter Marks | Accordion: one student expanded at a time |
+| `viewMarks` | View Marks | Read-only marks table + class average |
 
-**Delete-in-edit pattern:** For `class`, `student`, `staff` — the "Delete" danger button appears at the bottom of the edit form only when `sheet.item` exists. The delete calls `askConfirm` then closes the sheet on success. Pages no longer have inline delete buttons on list rows.
-
-`SheetHost` receives: `{ sheet, close, refresh, toast, openSheet, askConfirm }`.
+SheetHost receives: `{ sheet, close, refresh, toast, openSheet, askConfirm }`.
 
 ---
 
-## 9. Module Breakdown
+## 9. Delete Rules (important)
 
-### Dashboard (`src/components/Dashboard.jsx`)
-- Welcome card with school name, logo, current date
-- 2-column grid of module tiles (10 tiles)
-- Long-press (400ms) activates drag-to-reorder; order persisted to `dashboardOrder`
+- **`class`, `student`, `staff`** → Delete button inside edit sheet only (never on list row)
+- **`exams`** → Trash `icon-btn-danger` directly on the ExamsPage card — uses `askConfirm` on page
+- **`holidays`** → Delete button inside inline `HolidayForm` on HolidaysPage
+- **`expenses`** → Delete button on each expense card in ExpensesPage
+- **`fees`** → Delete inside `StudentFeeDetail` overlay in FeesPage
+- **`concessions`** → Delete inside `StudentFeeDetail` overlay
+- **`marks`** → Deleted via `DB.deleteExam` cascade (no individual mark delete in UI)
+- All deletes MUST call `askConfirm(title, message, fn)` first
 
-### Classes (`ClassesPage`)
-Two views: **List** (all class cards) and **Detail** (students inside one class).
+---
 
-**List view:**
-- Each class card has a pencil `icon-btn` to open the edit sheet + a › arrow to enter the class
-- Delete is inside the ClassForm edit sheet (not on the card)
+## 10. License System
 
-**Detail view:**
-- Header: back button, class name/count, "+ Add Student" button, pencil `icon-btn` for class edit
-- Swipeable pill tabs when multiple classes exist
-- Student rows have pencil `icon-btn` only — delete is inside StudentForm
+**States from `checkLicense()`:**
+- `trial` — within 15-day free trial (plenty of time)
+- `trial_expiring` — trial ≤5 days left
+- `trial_expired` — trial over → show ActivationPage
+- `valid` — licensed, plenty of time
+- `expiring` — license expires ≤7 days
+- `expired` — license expired → show ActivationPage
+- `invalid` — token corrupted → show ActivationPage
 
-### Students (`StudentsPage`)
-- Search by name, roll number, or PEN
-- Class filter chips + swipe gesture to switch class filter
-- Each student row: pencil `icon-btn` → opens StudentForm (edit + delete inside)
-- Tap row body → opens read-only studentProfile sheet
-- Props used: `tick`, `openSheet` only (delete is in SheetHost)
+**Storage keys:** `sm_license_token` (JWT), `sm_install_date` (YYYY-MM-DD), `sm_device_id`
 
-### Staff (`StaffPage`)
-Stats layout (two rows):
-- Row 1: Total Staff | Payroll / mo  (full size `.stat-grid`)
-- Row 2: Teaching | Non-Teaching     (smaller `.stat-grid.sm`)
+**App.jsx flow:** `checkLicense()` runs synchronously on load. Dev mode (`import.meta.env.DEV`) always returns `{ status: "trial", daysLeft: 15 }` — no gate in dev.
 
-- Each staff row: pencil `icon-btn` → opens StaffForm (edit + delete inside)
+**Banners:** Dashboard shows trial/expiring banner (auto-hides after 60s except urgent). SideDrawer shows `PlanCard` with progress bar. SettingsPage shows `LicenseCard`.
+
+**TRIAL_DAYS = 15** (in `license.js`). Note: `ActivationPage` subtitle incorrectly says "30-day" — it's actually 15 days.
+
+**Activation URL:** `https://school-manager-license.pavan-school-manager.workers.dev/activate`
+
+
+---
+
+## 11. Sessions System
+
+- Default session: `id === schoolId`. Maps to existing `{schoolId}_*` data. Cannot be deleted. `isDefault: true`.
+- Non-default sessions: separate `{sessionId}_*` namespace.
+- `DB.setSchool(sessionId)` switches namespace.
+- `DB.ensureDefaultSession(schoolId)` called on every login.
+- `DB.copySessionData(fromId, toId)` copies: classes, students, staff, feeStructure only.
+- Topbar session switcher shown only when `sessions.length >= 2`.
+- Settings → SessionManager: Switch / ⎘ Copy from Default / Del buttons per session.
+
+---
+
+## 12. Module Breakdown (actual behaviour from source)
+
+### Dashboard
+- Welcome card: school name, logo (blob URL), current date
+- `DEFAULT_ITEMS` (9 tiles): classes, staff, fees, expenses, attendance, exams, reports, holidays, settings
+- Long-press 400ms → drag mode → FLIP animation → persist order to `dashboardOrder`
+- License banners: trial (60s auto-hide), trial_expiring (permanent), expiring (permanent)
+
+### ClassesPage
+- **List view**: class cards → pencil `icon-btn` → edit sheet; `›` arrow → enter class detail
+- **Detail view**: back + class name + student count + "+ Add Student"; swipe between classes; search; student rows → pencil edit
+- `ClassTabs`: pill tabs auto-scroll active tab into view
+
+### StudentsPage (standalone, separate from ClassesPage)
+- Search: name, roll no, PEN
+- Class filter chips + swipe gesture (touchStart/touchMove/touchEnd directly, not useSwipeTabs)
 - Props used: `tick`, `openSheet` only
 
-### Fees (`FeesPage`)
-- Class chip selector + swipe between classes
-- Each student shows pending / paid status
-- Tap student → inline `StudentFeeDetail` overlay (not a sheet):
-  - Fee structure breakdown with paid/pending per line item
-  - **Concessions/Discounts section**: lists applied discounts, "+ Add" button opens `concession` sheet
-  - All fee totals are **discount-aware**: `netOwed = gross − totalDiscount`
-  - Green banner shown when any concession is active
-  - Fee structure card shows Gross Total → − Discount → Net Payable when discount > 0
-  - Payment history (deletable)
-  - "Collect Fee" button → opens `feeCollect` sheet
-- Overall stats (Collected / Pending) also account for concessions across all students
+### StaffPage
+- Stats: Total Staff + Payroll (full `.stat-grid`) then Teaching + Non-Teaching (`.stat-grid.sm`)
+- Props used: `tick`, `openSheet` only
 
-### Expenses (`ExpensesPage`)
-- Two entry types only: **Income** and **Expense** (budget type removed)
-- Two prominent action buttons: "+ Income" and "− Expense"
-- Filter by month + combined income/expense category dropdown
-- Legacy `budget` type entries are silently excluded from display
-- "Source / Party" label for income entries, "Party" for expense entries
-- Category dropdowns are **type-specific**: income uses `INCOME_CATEGORIES`, expense uses `EXPENSE_CATEGORIES`
-- Title suggestions also type-specific: `INCOME_TITLE_SUGGESTIONS` vs `EXPENSE_TITLE_SUGGESTIONS`
+### FeesPage
+- Class chip selector + `useSwipeTabs` for swipe between classes
+- `StudentFeeDetail` overlay (not a sheet): fee structure breakdown, concessions section, payment history, receipt print/share/WhatsApp
+- Fee math: `netOwed = max(0, grossOwed − totalDiscount)`. `pending = max(0, netOwed − totalPaid)`. `advance = max(0, totalPaid − netOwed)`
+- WhatsApp share: direct `wa.me` link (not sharePDF)
+- Receipt: `printPage()` (download PDF) + `sharePDF()` (native share)
 
-### Attendance (`AttendancePage`)
-Three tabs:
+### ExpensesPage
+- Two buttons: `+ Income` / `− Expense` (`.exp-toggle-btn`)
+- Budget type (`type === "budget"`) silently excluded
+- Category dropdown: combined `EXPENSE_CATEGORIES + INCOME_CATEGORIES` (sorted, deduped)
+- Edit opens sheet with `entryType` preserved
 
-**Mark tab:** Select date + class → toggle P/A/L per student. Bulk "All P" / "All A" buttons.
+### AttendancePage
+- Two tabs: Students / Staff (uses `useSwipeTabs`; swipe locked when a class is open)
+- Status display: `"P"` → "IN", `"A"` → "AB", `"L"` → "OUT"
+- `InlineCalendar`: class-level attendance summary with coloured dots
+- `StudentAttCalendar` / `StaffAttCalendar`: personal monthly view with holidays overlay
+- Bulk: "All IN" / "All AB" buttons
 
-**Calendar View tab:** Select class → select student → month grid coloured by status.
-Monthly stats: Present / Absent / Late counts + total days marked.
+### ExamsPage
+- Each exam: "Enter Marks" (primary btn), "Copy" (ghost btn), trash `icon-btn-danger`
+- Delete: `askConfirm` directly on ExamsPage — no edit sheet for exams
 
-**Staff tab:** Same mark pattern for staff list, one record per date.
+### ReportsPage
+- 7 tabs: `["students","staff","fees","expenses","pending","attendance","results"]`
+- Uses `useSwipeTabs`
+- Each tab: `ReportActions` (Download PDF + Share buttons)
+- Results tab: individual result card PDF via `printSingleCard(studentId)` + rank table
 
-Status codes: `"P"` = Present (IN), `"A"` = Absent, `"L"` = Late/Out — stored internally, displayed as IN/AB/OUT.
+### HolidaysPage
+- Inline `HolidayForm` (not SheetHost) — above calendar when open
+- `HolidayCalendar`: always visible; colour-coded by type
+- `UpcomingHolidays`: next 5, countdown badge ("Today"/"Tomorrow"/Nd)
+- Full list: grouped by month; edit pencil opens inline form; delete inside form
+- Import: 44 offline national holidays 2024–2026
+- Legacy `h.date` field normalised via `normalise(h)` → `startDate`/`endDate`
 
-### Exams & Marks (`ExamsPage`)
-- Each exam card: "Enter Marks" button (primary), "Copy" button (ghost), trash `icon-btn-danger` for delete
-- Delete triggers `askConfirm` directly on the page (no edit sheet for exams)
-- Create/copy via SheetHost sheets
+### SettingsPage (sections top→bottom)
+1. `LicenseCard` — subscription progress + key input when needed
+2. `SessionManager` — academic sessions CRUD
+3. School Profile (name + logo)
+4. Change Password
+5. `BackupCard` — auto-backup toggle + Google Drive + manual export/import
+6. Danger Zone — delete all school data
+7. `LegalCard` — Privacy Policy + Terms (full-screen modal)
+8. `HapticCard` — haptic feedback toggle
+9. `StorageCard` — only shown at ≥90% localStorage usage
+10. `AboutCard` — version, Contact Us form (EmailJS), WhatsApp link
 
-### Reports (`ReportsPage`)
-Seven tabs, each with CSV export:
-
-| Tab | Description |
-|---|---|
-| Students | Student directory, filterable by class |
-| Staff | Staff directory |
-| Fees | Fee collection records, date range filter |
-| Expenses | Income/expense entries by month |
-| Pending | Students with outstanding balance, sorted by amount |
-| Attendance | Per-student P/A/L counts + % for a class+month |
-| Results | Ranked results with grade badges + printable report card |
-
-Print report card: builds HTML into `#printArea` → `window.print()`.
-
-### Holidays (`HolidaysPage`)
-- Calendar: month grid with holiday days highlighted by type colour
-- Upcoming Holidays: next 5 with countdown badge
-- Full list: search + type filter chips, grouped by month
-- Edit pencil `icon-btn` on each holiday row → opens inline HolidayForm (replaces old Edit+Del buttons)
-- HolidayForm includes "Delete Holiday" button at bottom when editing
-- Import National: offline-bundled 2024–2026 Indian national holidays
-
-### Settings (`SettingsPage`)
-Sections (top to bottom):
-1. **Academic Sessions** — see §10
-2. School Profile (name + logo)
-3. Change Password
-4. Data Backup & Restore (export/import JSON + auto-backup + Google Drive)
-5. Danger Zone (delete all school data)
 
 ---
 
-## 10. Academic Sessions
+## 13. CSS Architecture — `css/app.css`
 
-Sessions allow year-by-year data isolation (e.g. "2024-25", "2025-26").
+Single file, ~1900+ lines. No scoped styles.
 
-**How it works:**
-- Each session has a unique `id`; when active, `DB.setSchool(sessionId)` is called so all reads/writes use `{sessionId}_{table}` keys
-- Default session: `id === schoolId` — maps to the school's original data (`{schoolId}_{table}`)
-- `sessions` and `activeSession` are global (no school prefix)
-
-**Default session:**
-- Always exists (created by `DB.ensureDefaultSession(schoolId)` at login)
-- Marked `isDefault: true`
-- Cannot be deleted
-- Label: "DEFAULT" badge in the sessions list
-
-**Session UI in Settings:**
-
-Each session row shows:
-- Name + active/default badges
-- Date range (or "Original school data" for default)
-- **Switch** button (for non-active sessions)
-- **⎘ Copy** button (for non-default sessions) — copies classes/students/staff/feeStructure from Default into that session, with an inline confirmation panel that expands below the row
-- **Del** button (for non-default sessions)
-
-**Copy from Default flow:**
-1. Click "⎘ Copy" on a non-default session → inline confirmation panel expands
-2. Panel shows a warning: overwrites classes/students/staff/feeStructure in the target session
-3. "Yes, Copy" → calls `DB.copySessionData(defaultSession.id, targetSession.id)`
-4. Payments, attendance, marks are NOT affected
-
-**New session form:**
-- Name + start date + end date (required)
-- "Copy Data From" selector — can pick any session including Default
-- Copies: classes, students, staff, feeStructure — NOT fees, attendance, marks, expenses
-
-**Topbar session switcher:**
-- Shown only when `sessions.length >= 2`
-- Active session has blue dot + "Active" label
-
----
-
-## 11. CSS Architecture — `css/app.css`
-
-Single file. No CSS modules, no scoped styles.
-
-### CSS variables (`:root`)
+### Key CSS variables
 ```css
---primary: #1565c0
---primary-dark: #0d47a1
---primary-light: #e3f2fd
---success: #2e7d32
---success-light: #e8f5e9
---danger: #c62828
---danger-light: #ffebee
---warning: #e65100
---warning-light: #fff3e0
---bg: #f0f4ff
---surface: #ffffff
---text: #1a1a2e
---text-2: #5a6074
---text-3: #9aa0b4
---border: #e2e8f0
---radius: 14px
---topbar-height: 64px
+--primary: #1565c0       --primary-dark: #0d47a1    --primary-light: #e3f2fd
+--success: #2e7d32       --success-light: #e8f5e9
+--danger: #c62828        --danger-light: #ffebee
+--warning: #e65100       --warning-light: #fff3e0
+--bg: #f0f4ff            --surface: #ffffff
+--text: #1a1a2e          --text-2: #5a6074          --text-3: #9aa0b4
+--border: #e2e8f0        --radius: 14px             --topbar-height: 64px
 ```
 
 ### Key class names
-
-| Class | Purpose |
-|---|---|
-| `.card` | White surface card |
-| `.card-flat` | No shadow, grey bg |
-| `.list-item` | Standard list row |
-| `.stat-grid` | 2-col stat card grid |
-| `.stat-grid.sm` | Smaller variant — reduced padding + font size |
-| `.stat-card` | Stat box with coloured top stripe |
-| `.stat-card.green/.orange/.red` | Colour variants |
-| `.btn` | Base button (full width) |
-| `.btn-primary/.btn-danger/.btn-outline/.btn-ghost/.btn-success` | Colour variants |
-| `.btn-sm` | Smaller, auto-width button |
-| `.btn-xs` | Smallest button |
-| `.icon-btn` | 30×30 icon-only button (pencil edit) |
-| `.icon-btn-danger` | Red variant of icon-btn (trash delete) |
-| `.badge` | Inline pill label |
-| `.badge-blue/.green/.orange/.red/.gray` | Badge colours |
-| `.chip` / `.chip.active` | Filter chip |
-| `.chip-row` | Horizontal scrolling chip container |
-| `.tab-row` / `.tab-btn` / `.tab-btn.active` | Tab navigation |
-| `.section-header` / `.section-title` | Section header row |
-| `.search-wrap` / `.search-input` | Search bar |
-| `.form-group` / `.form-control` | Input field wrapper + input style |
-| `.overlay.active` | Full-screen dimmed overlay |
-| `.sheet` | Bottom sheet panel |
-| `.sheet-header/.sheet-title/.sheet-close/.sheet-handle` | Sheet sub-elements |
-| `.avatar` | Circular avatar (44×44) |
-| `.att-btn.P/.A/.L` | Green/Red/Orange attendance toggles |
-| `.qa-grid` / `.qa-btn` | Dashboard tile grid + tile button |
-| `.icon-btn` | Small 30×30 bordered icon button |
-| `.exp-toggle-row` / `.exp-toggle-btn.income` / `.exp-toggle-btn.expense` | Income/Expense add buttons |
-| `.class-card` / `.class-card-left` / `.class-card-actions` | Class list card |
-| `.class-tabs-wrap` / `.class-tab-pill` | Class swipe tabs in detail view |
-| `.class-detail-header` / `.class-detail-actions` | Class detail top section |
-| `.prereq-banner` | Orange prerequisite warning |
-| `.welcome-card` | Dashboard gradient hero card |
-| `.progress-track` / `.progress-fill` | Progress bar |
-| `.flex-between` / `.flex` / `.flex-center` | Layout helpers |
-| `.gap-8` / `.gap-12` | Gap helpers |
-| `.text-sm` / `.text-xs` / `.text-muted` / `.font-bold` | Typography helpers |
-| `.mt-8` / `.mt-12` / `.mb-8` | Margin helpers |
-| `#toast.show` | Visible toast notification |
-
----
-
-## 12. Constants — `src/constants.js`
-
-```js
-RUPEE                    // "₹"
-ACTIVATION_URL           // Cloudflare Worker license URL
-GOOGLE_CLIENT_ID         // Google OAuth client ID
-PAGES                    // ordered array of page ids
-PAGE_TITLES              // { pageId: "Display Name" }
-HOLIDAY_TYPES            // ["National","Regional","State","School","Other"]
-FEE_TYPES                // ["Monthly Fee","Term Fee",...]
-EXPENSE_CATEGORIES       // expense-specific categories (Salary, Rent, etc.)
-INCOME_CATEGORIES        // income-specific categories (Tuition Fee, Admission Fee, etc.)
-PAYMENT_MODES            // ["Cash","UPI","Bank Transfer","Cheque","Card"]
-
-// Suggestion lists (for SuggestInput autocomplete)
-CLASS_NAME_SUGGESTIONS
-SECTION_SUGGESTIONS
-SUBJECT_SUGGESTIONS
-EXAM_NAME_SUGGESTIONS
-FEE_LABEL_SUGGESTIONS
-DESIGNATION_SUGGESTIONS
-QUALIFICATION_SUGGESTIONS
-MEDIUM_SUGGESTIONS
-VENDOR_SUGGESTIONS
-EXPENSE_TITLE_SUGGESTIONS   // expense-specific title suggestions
-INCOME_TITLE_SUGGESTIONS    // income-specific title suggestions
+```
+.card / .card-flat            white card / no-shadow grey bg
+.list-item                    standard list row
+.stat-grid / .stat-grid.sm    2-col stat grid / smaller variant
+.stat-card.green/.orange/.red coloured stat box
+.btn / .btn-primary/.btn-danger/.btn-outline/.btn-ghost/.btn-success
+.btn-sm / .btn-xs             smaller/smallest buttons
+.icon-btn / .icon-btn-danger  30×30 icon-only button / red variant
+.badge / .badge-blue/.green/.orange/.red/.gray
+.chip / .chip.active / .chip-row
+.tab-row / .tab-btn / .tab-btn.active
+.section-header / .section-title
+.search-wrap / .search-input
+.form-group / .form-control
+.overlay.active / .sheet / .sheet-header/.sheet-title/.sheet-close/.sheet-handle
+.avatar                       circular, 44×44
+.att-btn.P/.A/.L              attendance toggles (green/red/orange)
+.qa-grid / .qa-btn / .qa-btn-lifted  dashboard tile grid
+.exp-toggle-row / .exp-toggle-btn.income / .exp-toggle-btn.expense
+.class-card / .class-card-left / .class-card-actions
+.class-tabs-wrap / .class-tab-pill.active
+.class-detail-header / .class-detail-title
+.prereq-banner / .prereq-text / .prereq-action
+.welcome-card / .welcome-logo / .welcome-name / .welcome-date
+.drawer-backdrop / .side-drawer.open / .drawer-header / .drawer-nav / .drawer-nav-item.active
+.drawer-plan-card / .drawer-plan-card.urgent
+.topbar / .topbar-logo-wrap / .topbar-title-wrap / .topbar-icon-btn
+.activation-screen / .activation-card / .activation-key-input / .activation-error
+.marks-table-wrap / .marks-table / .marks-table td.pass/.fail
+.report-table / .table-wrap
+.confirm-overlay / .confirm-box / .confirm-title / .confirm-message / .confirm-actions
+.swipe-hint                   subtle left/right navigation hint text
+.page-slide / .page-active / .page-hidden
+.legal-modal-overlay / .legal-modal / .legal-modal-header / .legal-modal-body
+.att-personal-stats / .att-ps-cell.green/.red/.orange/.blue/.purple
+.settings-license-card / .settings-license-card.urgent
+.backup-toggle-row / .toggle-switch / .toggle-slider
+.about-card / .contact-form-wrap
+#toast.show
 ```
 
 ---
 
-## 13. Coding Conventions
+## 14. Constants (`src/constants.js`) — actual values
 
-1. **All data access via `DB.*`** — never `localStorage` directly.
-2. **`useMemo(..., [tick])` for all DB reads in pages** — this is the reactivity mechanism.
-3. **`refresh()` after every mutation** — always call after `DB.add*/update*/delete*`.
-4. **`toast(message)` for user feedback** — success, errors, validation.
-5. **`askConfirm(title, message, fn)` for destructive actions** — all deletes must confirm first.
-6. **`openSheet({ type, ...options })` for forms** — never render forms inline on the page (except HolidaysPage which has its own inline form as an established exception).
-7. **Delete lives in the edit sheet** — list items show only a pencil `icon-btn`. Deletes are triggered from inside the edit form (SheetHost) not from the list row. Exceptions: ExamsPage (delete is trash icon on card) and HolidaysPage (delete is inside inline edit form).
-8. **Functional components only** — no class components.
-9. **Date format in storage:** always `"YYYY-MM-DD"`. Use `DB.today()` for today.
-10. **IDs:** always `DB.uid()`.
-11. **Money display:** always `money(value)` from `utils.js` — renders `₹1,23,456`.
-12. **Image storage:** always compress via `readImage(file)` — base64 JPEG ≤300×300.
-13. **`optionList(items, placeholder)`** — builds `[{value, label}]` from DB entity arrays.
-14. **Cascade deletes:** `DB.deleteClass` cascades students/fees/concessions/attendance/exams/marks. `DB.deleteStudent` cascades fees/concessions/marks. Always check `db.js` before implementing delete logic.
-15. **No external API calls** — 100% offline. Never add `fetch()`, `axios`, or network requests (except the existing Cloudflare license check and Google Drive OAuth, which are already in place).
-16. **Type-aware forms:** Income and Expense forms use separate category and title suggestion lists. Switching type in the form resets category to the appropriate default.
+```js
+RUPEE = "₹"
+ACTIVATION_URL = "https://school-manager-license.pavan-school-manager.workers.dev/activate"
+REGISTER_TOKEN_URL = "https://school-manager-license.pavan-school-manager.workers.dev/register-token"
+GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ""
 
----
+PAGE_TITLES = { dashboard:"Dashboard", classes:"Classes", staff:"Staff", fees:"Fees",
+  expenses:"Expenses", attendance:"Attendance", exams:"Exams & Marks",
+  reports:"Reports", holidays:"Holidays", settings:"Settings" }
 
-## 14. Auth Flow
+HOLIDAY_TYPES = ["National","Regional","State","School","Other"]
+FEE_TYPES = ["Monthly Fee","Term Fee","Annual Fee","Transport Fee","Exam Fee",
+  "Library Fee","Uniform Fee","Miscellaneous"]
+EXPENSE_CATEGORIES = ["Salary","Rent","Utilities","Transport","Stationery",
+  "Maintenance","Exam","Library","Uniform","Donation","Miscellaneous"]
+INCOME_CATEGORIES = ["Tuition Fee","Admission Fee","Re-Admission Fee","Transport Fee",
+  "Exam Fee","Library Fee","Uniform Fee","Development Fee","Annual Charges",
+  "Activity Fee","Sports Fee","Computer Lab Fee","Government Grant",
+  "Donation Received","Rental Income","Miscellaneous Income"]
+PAYMENT_MODES = ["Cash","UPI","Bank Transfer","Cheque","Card"]
 
-1. App loads → checks `localStorage.getItem("lastSchoolId")`
-2. Found → auto-login (skip login screen)
-3. Not found → show `AuthScreen` (Login or Register)
-4. On login → `DB.ensureDefaultSession(schoolId)` → resolve active session → `DB.setSchool(activeSessionId)` → set `school` state
-5. Logout → `DB.setSchool(null)` → clear state → show AuthScreen
-6. No JWT, no cookies — password checked locally against `school.password`
+// Suggestion lists: CLASS_NAME_SUGGESTIONS, SECTION_SUGGESTIONS, SUBJECT_SUGGESTIONS,
+// EXAM_NAME_SUGGESTIONS, FEE_LABEL_SUGGESTIONS, DESIGNATION_SUGGESTIONS,
+// QUALIFICATION_SUGGESTIONS, MEDIUM_SUGGESTIONS, VENDOR_SUGGESTIONS,
+// EXPENSE_TITLE_SUGGESTIONS, INCOME_TITLE_SUGGESTIONS
+```
 
----
-
-## 15. Session Flow
-
-When no sessions exist (fresh school):
-- `DB.setSchool(school.id)` → all data under `{schoolId}_*`
-
-When sessions exist:
-- `DB.setSchool(sessionId)` → all data under `{sessionId}_*`
-- Default session `id === schoolId` → reads existing `{schoolId}_*` data (zero migration)
-- Session switcher in topbar appears only when `sessions.length >= 2`
-
-Creating a new session:
-1. Settings → Academic Sessions → "+ New Session" → fill name/dates → optionally copy from any session
-2. Switch to it — all modules now read/write to the new isolated namespace
-
-Copying from Default into an existing session:
-1. Settings → Academic Sessions → click "⎘ Copy" on a non-default session row
-2. Inline confirmation panel appears → "Yes, Copy"
-3. Copies classes, students, staff, feeStructure from Default → target session
 
 ---
 
-## 16. Common Patterns for Making Changes
+## 15. Coding Conventions (must follow)
 
-### Add a new field to an existing entity
-1. Add to form state in `SheetHost.jsx` (relevant Form component)
-2. Add `<Input>` or `<Field>` in the form JSX
-3. Include in the `data` object passed to `DB.add*/update*`
-4. If it should appear in the profile, add to `FIELDS` array in the Profile component
-5. No DB migration needed — localStorage stores plain objects
-
-### Add a new page/module
-1. Create `src/pages/NewPage.jsx`
-2. Add page id to `PAGES` and `PAGE_TITLES` in `constants.js`
-3. Add icon/item to `SideDrawer.jsx`
-4. Add tile to `DEFAULT_ITEMS` in `Dashboard.jsx`
-5. Add `{page === "newpage" && <NewPage {...pageProps} />}` in `App.jsx`
-
-### Add a new sheet type
-1. Write `function XxxForm({ sheet, close, refresh, toast, askConfirm }) {}` in `SheetHost.jsx`
-2. Add title to `autoTitles` or `staticTitles` in SheetHost
-3. Add `{sheet.type === "xxx" && <XxxForm {...props} />}` in SheetHost render
-4. For edit sheets: include a "Delete Xxx" danger button at the bottom when `sheet.item` exists
-
-### Add a new report tab
-1. Write a sub-component in `ReportsPage.jsx`
-2. Add tab id to `TABS` array
-3. Add render branch `{tab === "newtab" && <NewReport ... />}`
+1. All data access via `DB.*` — never `localStorage` directly
+2. `useMemo(..., [tick])` for all DB reads in pages
+3. `refresh()` after every mutation
+4. `toast(message)` for user feedback
+5. `askConfirm(title, message, fn)` for all destructive actions
+6. `openSheet({ type, ...options })` for forms
+7. Delete lives in the edit sheet (exceptions: ExamsPage, HolidaysPage, ExpensesPage, FeesPage)
+8. Functional components only
+9. Dates: `"YYYY-MM-DD"` in storage, `DB.today()` for today
+10. IDs: `DB.uid()`
+11. Money: `money(value)` from `utils.js`
+12. Images: `readImage(file)` (browser) / `saveImageToFile(file, name)` (native)
+13. `optionList(items, placeholder)` for entity dropdowns
+14. No external API calls (except existing license + Drive)
+15. Income/Expense forms use type-specific category + suggestion lists; switching type resets category
+16. Budget type (`type === "budget"`) is removed — never create new budget entries
 
 ---
 
-## 17. Known Constraints
+## 16. Known Bugs / Issues to Fix
 
-- **localStorage limit:** ~5MB. Student photos are the main risk — kept ≤300×300 via `readImage()`.
-- **No undo:** Deletes are permanent. Confirm dialog is the only safeguard.
-- **Single user:** No multi-user, no roles, no permissions.
-- **No sync:** Backup/restore (JSON export/import) is the only data transfer mechanism.
-- **Single currency:** INR (₹) hardcoded.
-- **Android-first:** Hardware back button handled. iOS not officially tested.
-- **No dark mode:** CSS uses fixed colours.
-- **Attendance `"L"`** = Late / Half-day / Out early — displayed as "OUT" in UI.
-- **Budget type removed:** `expenses` records with `type === "budget"` may still exist in storage from old data but are silently excluded from all display and calculations. Do not add new budget entries.
-- **Concession math:** `netOwed = max(0, grossOwed − totalDiscount)`. Pending/advance are calculated at render time — no stored balance field.
+- **ActivationPage.jsx line 32**: subtitle says "Your 30-day free trial has ended" but trial is actually **15 days** (`TRIAL_DAYS = 15` in `license.js`)
+- **Auth.jsx**: `import React from "react"` is unused (React 19 JSX transform doesn't need it — harmless lint warning)
+- **StudentsPage.jsx**: `prevClass` and `nextClass` calculation has a minor logic issue in the `filterIdx + 1 === 0` check (can never be true)
+
+---
+
+## 17. App Startup Flow
+
+1. `App.jsx` loads → `ensureInstallDate()` → `checkLicense()` (synchronous)
+2. If `trial_expired` / `expired` / `invalid` → show `ActivationPage`
+3. Else → check `lastSchoolId` in localStorage → auto-login if found
+4. Login: `DB.ensureDefaultSession(s.id)` → resolve active session → `DB.setSchool(activeId)` → set `school` state
+5. After login (1.5s delay): `requestAppPermissions(registerFCMToken)`
+6. After login (3s delay): `runAutoBackup()`
+7. Logo: base64 converted to blob URL once via `useMemo` to prevent GPU texture corruption
+
+---
+
+## 18. PDF / Print System
+
+- `printPDF(htmlContent, fileName)` — Capacitor: real PDF via `@capgo/capacitor-pdf-generator` → saved to Documents → local notification. Browser: `window.print()`.
+- `sharePDF(htmlContent, title)` — Capacitor: PDF to cache → native share sheet. Browser: print dialog.
+- `printPage({ schoolName, schoolLogo, title, subtitle, bodyHtml, fileName })` — wraps body in full A4 layout with header/footer → calls `printPDF`
+- `buildHtmlDocument(bodyHtml)` — wraps in complete HTML with embedded print CSS
+- All reports use `printPage()` or `sharePDF()` with inline `buildPageHtml()` helper
+
+---
+
+## 19. Android-Specific Notes
+
+- `Capacitor.isNativePlatform()` — check before using any Capacitor plugin
+- Logo stored as base64 → converted to blob URL in App.jsx to prevent Chromium WebView GPU texture corruption on navigation
+- Dashboard component stays permanently mounted (`page-hidden` CSS class) for same reason
+- Topbar logo img node never unmounts — uses `display:none` instead
+- `@capacitor/haptics` on native; `navigator.vibrate` fallback in browser
+- `@capacitor/filesystem` for file save; `Directory.Documents` for user-visible files
+- FCM via `@capacitor-firebase/messaging`; token registered to Cloudflare Worker
+- Notification channel: `"school_manager_v2"` (high importance)
+- Hardware back button: handled in `App.jsx` via `CapApp.addListener("backButton", ...)`
+
+---
+
+## 20. WhatsApp Integration
+
+Contact number: `917981673320` (with country code, no +)
+Used in:
+- `SideDrawer.jsx` PlanCard — tap to contact/renew
+- `Dashboard.jsx` trial/expiring banners
+- `ActivationPage.jsx` help link
+- `SettingsPage.jsx` LicenseCard help link
+- `FeesPage.jsx` StudentFeeDetail — share receipt via WhatsApp
+
+```js
+// Pattern used in Dashboard.jsx
+const WHATSAPP_NUMBER = "917981673320";
+function waLink(text) {
+  return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
+}
+```
+

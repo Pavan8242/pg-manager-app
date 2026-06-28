@@ -1,5 +1,10 @@
 {
   "appId": "com.schoolmanager.app",
   "appName": "School Manager",
-  "webDir": "dist"
+  "webDir": "dist",
+  "server": {
+    "url": "http://192.168.1.117:5173",
+    "cleartext": true,
+    "androidScheme": "http"
+  }
 }

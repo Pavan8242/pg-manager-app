@@ -1,6 +1,6 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { DB } from "../db.js";
-import { money, readImage, saveImageToFile, optionList } from "../utils.js";
+import { money, optionList } from "../utils.js";
 import { haptic } from "../utils/haptics.js";
 import {
   RUPEE,
@@ -26,7 +26,6 @@ import {
   SuggestInput,
   Field,
   Select,
-  ImageUpload,
   TwoSelects,
   StatCard,
   Empty,
@@ -115,6 +114,86 @@ function ClassForm({ sheet, close, refresh, toast, askConfirm }) {
   );
 }
 
+/* ── STUDENT PHOTO UPLOAD — camera + gallery, auto-compress ── */
+function StudentPhotoUpload({ photo, onChange }) {
+  const galleryRef = useRef(null);
+  const cameraRef  = useRef(null);
+
+  // Compress image to max 300×300 JPEG and call onChange with dataURL
+  function handleFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const MAX = 300;
+        const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+        const w = Math.round(img.width  * scale);
+        const h = Math.round(img.height * scale);
+        const canvas = document.createElement("canvas");
+        canvas.width  = w;
+        canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+        onChange(dataUrl);
+        haptic("light");
+      };
+      img.onerror = () => {};
+      img.src = ev.target.result;
+    };
+    reader.onerror = () => {};
+    reader.readAsDataURL(file);
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", marginBottom: 18 }}>
+      {/* Preview circle — tap to replace from gallery */}
+      <div
+        onClick={() => galleryRef.current?.click()}
+        style={{
+          width: 90, height: 90, borderRadius: "50%",
+          border: "2px dashed var(--border)", background: "var(--bg)",
+          overflow: "hidden", marginBottom: 10, cursor: "pointer",
+          display: "flex", alignItems: "center", justifyContent: "center",
+        }}>
+        {photo
+          ? <img src={photo} alt="student" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          : <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--text-3)" strokeWidth="1.5" strokeLinecap="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2M12 7a4 4 0 100 8 4 4 0 000-8z"/></svg>
+        }
+      </div>
+
+      {/* Buttons */}
+      <div style={{ display: "flex", gap: 8 }}>
+        <button type="button" className="btn btn-outline btn-sm"
+          onClick={() => galleryRef.current?.click()}
+          style={{ display: "flex", alignItems: "center", gap: 5 }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+          Gallery
+        </button>
+        <button type="button" className="btn btn-outline btn-sm"
+          onClick={() => cameraRef.current?.click()}
+          style={{ display: "flex", alignItems: "center", gap: 5 }}>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          Camera
+        </button>
+      </div>
+      {photo && (
+        <div className="text-xs text-muted" style={{ marginTop: 6 }}>
+          Tap photo or buttons above to replace
+        </div>
+      )}
+
+      {/* Hidden file inputs */}
+      <input ref={galleryRef} type="file" accept="image/*"
+        style={{ display: "none" }} onChange={handleFile} />
+      <input ref={cameraRef}  type="file" accept="image/*" capture="environment"
+        style={{ display: "none" }} onChange={handleFile} />
+    </div>
+  );
+}
+
 /* ── STUDENT FORM ── */
 function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
   const s = sheet.item || {};
@@ -147,9 +226,14 @@ function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
   });
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
 
-  async function onPhoto(e) {
-    const uri = await saveImageToFile(e.target.files[0], `student_${sheet.item?.id || DB.uid()}.jpg`);
-    set("photo", uri);
+  function onPhoto(dataUrl) {
+    set("photo", dataUrl);
+    // If editing an existing student, persist the photo immediately
+    // so closing the sheet without saving doesn't lose it
+    if (sheet.item?.id) {
+      DB.updateStudent(sheet.item.id, { photo: dataUrl });
+      refresh();
+    }
   }
 
   function save() {
@@ -182,7 +266,7 @@ function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
 
   return (
     <>
-      <ImageUpload image={form.photo} label="Photo" onChange={onPhoto} round />
+      <StudentPhotoUpload photo={form.photo} onChange={onPhoto} />
       <Input
         label="Full Name *"
         value={form.name}
@@ -239,8 +323,10 @@ function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
       />
       <Input
         label="Father Mobile"
+        type="tel"
         value={form.fatherMobile}
         onChange={(v) => set("fatherMobile", v)}
+        maxLength={10}
       />
       <Input
         label="Mother Name *"
@@ -249,8 +335,10 @@ function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
       />
       <Input
         label="Mother Mobile"
+        type="tel"
         value={form.motherMobile}
         onChange={(v) => set("motherMobile", v)}
+        maxLength={10}
       />
       <Input
         label="Guardian Name"
@@ -259,8 +347,10 @@ function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
       />
       <Input
         label="Guardian Mobile"
+        type="tel"
         value={form.guardianMobile}
         onChange={(v) => set("guardianMobile", v)}
+        maxLength={10}
       />
       <Field label="Social Category">
         <Select
@@ -312,7 +402,7 @@ function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
         bOptions={["No", "Yes"]}
       />
       <SuggestInput
-        label="Medium of Instruction"
+        label="Mother Tounge"
         value={form.medium}
         onChange={(v) => set("medium", v)}
         suggestions={MEDIUM_SUGGESTIONS}
@@ -416,8 +506,10 @@ function StaffForm({ sheet, close, refresh, toast, askConfirm }) {
       />
       <Input
         label="Mobile"
+        type="tel"
         value={form.mobile}
         onChange={(v) => set("mobile", v)}
+        maxLength={10}
       />
       <Input
         label="Email"
@@ -1615,6 +1707,7 @@ function StudentProfile({ student }) {
   const paid = fees.reduce((s, f) => s + Number(f.paidAmount || 0), 0);
   const total = fees.reduce((s, f) => s + Number(f.totalAmount || 0), 0);
   const pending = Math.max(0, total - paid);
+  const [fullPhoto, setFullPhoto] = useState(false);
   const FIELDS = [
     "dob",
     "admissionDate",
@@ -1637,10 +1730,47 @@ function StudentProfile({ student }) {
 
   return (
     <>
+      {/* Fullscreen photo lightbox */}
+      {fullPhoto && student.photo && (
+        <div
+          onClick={() => setFullPhoto(false)}
+          onTouchMove={(e) => e.preventDefault()}
+          style={{
+            position: "fixed", inset: 0, zIndex: 9999,
+            background: "rgba(0,0,0,0.45)",
+            backdropFilter: "blur(18px)",
+            WebkitBackdropFilter: "blur(18px)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            overscrollBehavior: "none",
+            touchAction: "none",
+          }}
+        >
+          <img
+            src={student.photo}
+            alt={student.name}
+            style={{
+              maxWidth: "92vw", maxHeight: "82vh",
+              borderRadius: 16, objectFit: "contain",
+              boxShadow: "0 8px 40px rgba(0,0,0,0.6)",
+            }}
+          />
+          <div style={{
+            position: "absolute", bottom: 32,
+            color: "rgba(255,255,255,0.7)", fontSize: 13,
+          }}>
+            Tap anywhere to close
+          </div>
+        </div>
+      )}
+
       <div className="text-center" style={{ marginBottom: 16 }}>
         <div
           className="avatar"
-          style={{ width: 70, height: 70, fontSize: 26, margin: "0 auto 10px" }}
+          onClick={() => student.photo && setFullPhoto(true)}
+          style={{
+            width: 70, height: 70, fontSize: 26, margin: "0 auto 10px",
+            cursor: student.photo ? "pointer" : "default",
+          }}
         >
           {student.photo ? <img src={student.photo} /> : student.name.charAt(0)}
         </div>

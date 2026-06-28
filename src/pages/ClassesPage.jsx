@@ -116,8 +116,11 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
   const touchStartX  = useRef(0);
   const touchStartY  = useRef(0);
   const swiping      = useRef(false);
-  const swipeBlocked = useRef(false); // true when gesture is clearly vertical
-  const containerRef = useRef(null);
+  const swipeBlocked = useRef(false);
+
+  // Keep a ref to classes.length so the touch handler always sees the latest value
+  const classesLengthRef = useRef(classes.length);
+  useEffect(() => { classesLengthRef.current = classes.length; }, [classes.length]);
 
   // Reset search when class changes
   useEffect(() => { setSearch(""); }, [activeIdx]);
@@ -140,17 +143,10 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
     );
   }, [allStudents, search]);
 
-  // Keep a ref to classes.length so the touch handler always sees the latest value
-  const classesLengthRef = useRef(classes.length);
-  useEffect(() => { classesLengthRef.current = classes.length; }, [classes.length]);
-
-  // Attach touch listeners as passive so they never block native scroll.
-  // Only call preventDefault (to lock horizontal swipe) once we're sure
-  // the gesture is horizontal.
+  // Attach touch listeners at window level so they fire even when
+  // the page-content scroll container consumes the touch first.
+  // Only switch class when gesture is clearly horizontal.
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-
     function handleTouchStart(e) {
       touchStartX.current  = e.touches[0].clientX;
       touchStartY.current  = e.touches[0].clientY;
@@ -165,7 +161,6 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
 
       if (!swiping.current) {
         if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
-          // Clearly vertical — let native scroll take over
           swipeBlocked.current = true;
           return;
         }
@@ -174,7 +169,6 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
         }
       }
 
-      // Once confirmed horizontal, prevent scroll so the page doesn't jerk
       if (swiping.current) {
         e.preventDefault();
       }
@@ -184,7 +178,6 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
       if (!swiping.current) return;
       const dx = e.changedTouches[0].clientX - touchStartX.current;
       if (Math.abs(dx) >= 40) {
-        // Use functional updater so we always get the latest activeIdx
         setActiveIdx(prev => {
           const next = prev + (dx < 0 ? 1 : -1);
           if (next >= 0 && next < classesLengthRef.current) {
@@ -198,30 +191,24 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
       swipeBlocked.current = false;
     }
 
-    // touchstart / touchend — passive, never call preventDefault
-    el.addEventListener("touchstart", handleTouchStart, { passive: true });
-    // touchmove — non-passive so we CAN call preventDefault for horizontal swipe
-    el.addEventListener("touchmove",  handleTouchMove,  { passive: false });
-    el.addEventListener("touchend",   handleTouchEnd,   { passive: true });
+    window.addEventListener("touchstart", handleTouchStart, { passive: true });
+    window.addEventListener("touchmove",  handleTouchMove,  { passive: false });
+    window.addEventListener("touchend",   handleTouchEnd,   { passive: true });
 
     return () => {
-      el.removeEventListener("touchstart", handleTouchStart);
-      el.removeEventListener("touchmove",  handleTouchMove);
-      el.removeEventListener("touchend",   handleTouchEnd);
+      window.removeEventListener("touchstart", handleTouchStart);
+      window.removeEventListener("touchmove",  handleTouchMove);
+      window.removeEventListener("touchend",   handleTouchEnd);
     };
-  // Only run once on mount — handlers use refs for all mutable values
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!cls) return null;
 
   return (
-    <div ref={containerRef}>
-      {/* Back + class name header */}
+    <div>
+      {/* Class name header */}
       <div className="class-detail-header">
-        <button className="back-btn" onClick={() => { haptic("light"); onBack(); }}>
-          <BackIcon />
-        </button>
         <div className="class-detail-title">
           <div className="class-detail-name">{cls.displayName}</div>
           <div className="class-detail-sub">
@@ -286,7 +273,7 @@ function ClassDetailView({ classes, initialIdx, tick, refresh, toast, openSheet,
               s.photo ? <img src={s.photo} alt="" /> : s.name.charAt(0).toUpperCase()
             }
             title={s.name}
-            sub={`${s.rollNo ? "Roll " + s.rollNo : "No roll no."}${s.pen ? " · PEN " + s.pen : ""}`}
+            sub={`${s.rollNo ? "Roll " + s.rollNo : "Roll: —"}${s.pen ? " · PEN " + s.pen : ""}`}
             extra={`📱 ${s.fatherMobile || s.motherMobile || s.guardianMobile || "—"}${s.fatherName ? " · " + s.fatherName : s.motherName ? " · " + s.motherName : s.guardianName ? " · " + s.guardianName : ""}`}
             actions={
               <button

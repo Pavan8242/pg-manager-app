@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { DB } from "../db.js";
 import { readImage } from "../utils.js";
 import { haptic } from "../utils/haptics.js";
