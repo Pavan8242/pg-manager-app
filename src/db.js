@@ -287,10 +287,69 @@ export const DB = (() => {
   function getFeesByStudent(sid) {
     return get("fees").filter((f) => f.studentId === sid);
   }
+  function getFeesByReceiptGroup(receiptGroupId) {
+    return get("fees").filter((f) => f.receiptGroupId === receiptGroupId);
+  }
+  function getFeesByStructureItem(structureId) {
+    return get("fees").filter((f) => f.structureId === structureId);
+  }
+  /**
+   * Returns a summary for a student:
+   *  { grossOwed, totalDiscount, totalOwed, totalPaid, pending, advance }
+   * Pass structure and concessions arrays (already fetched) to avoid re-reading storage.
+   */
+  function getStudentFeeSummary(studentId, structure, concessions) {
+    const fees = getFeesByStudent(studentId);
+    const totalDiscount = concessions.reduce((s, c) => s + Number(c.amount || 0), 0);
+    const grossOwed = structure.reduce((s, item) => s + Number(item.amount || 0), 0);
+    const totalOwed = Math.max(0, grossOwed - totalDiscount);
+    const totalPaid = fees.reduce((s, f) => s + Number(f.paidAmount || 0), 0);
+    const pending = Math.max(0, totalOwed - totalPaid);
+    const advance = Math.max(0, totalPaid - totalOwed);
+    return { grossOwed, totalDiscount, totalOwed, totalPaid, pending, advance, fees };
+  }
+  /**
+   * Returns per-structure-item payment summary for a student:
+   *  [{ structureId, label, amount, grossAmt, concessionAmt, netDue, totalPaid, balance }]
+   */
+  function getStudentFeeItemSummary(studentId, structure, concessions) {
+    const fees = getFeesByStudent(studentId);
+    const grossTotal = structure.reduce((s, item) => s + Number(item.amount || 0), 0);
+    const generalDiscount = concessions
+      .filter(c => !c.structureId)
+      .reduce((s, c) => s + Number(c.amount || 0), 0);
+
+    return structure.map(item => {
+      const grossAmt = Number(item.amount || 0);
+      const specificDiscount = concessions
+        .filter(c => c.structureId === item.id)
+        .reduce((s, c) => s + Number(c.amount || 0), 0);
+      const proportional = grossTotal > 0 ? (grossAmt / grossTotal) * generalDiscount : 0;
+      const concessionAmt = specificDiscount + proportional;
+      const netDue = Math.max(0, grossAmt - concessionAmt);
+      const totalPaid = fees
+        .filter(f => f.structureId === item.id)
+        .reduce((s, f) => s + Number(f.paidAmount || 0), 0);
+      const balance = netDue - totalPaid;
+      return {
+        structureId: item.id,
+        label: item.label,
+        feeType: item.feeType,
+        grossAmt,
+        concessionAmt,
+        netDue,
+        totalPaid,
+        balance,       // positive = still owed, negative = overpaid/advance
+      };
+    });
+  }
 
   function addFee(data) {
     const list = getFees();
-    const item = { id: uid(), ...data };
+    // receiptGroupId ties all items collected in one sitting together,
+    // even when the user leaves receiptNo blank.
+    // Caller can pass receiptGroupId to group multiple items; if omitted, generate one.
+    const item = { id: uid(), receiptGroupId: uid(), ...data };
     list.push(item);
     set("fees", list);
     return item;
@@ -734,6 +793,10 @@ export const DB = (() => {
     deleteFeeStructure,
     getFees,
     getFeesByStudent,
+    getFeesByReceiptGroup,
+    getFeesByStructureItem,
+    getStudentFeeSummary,
+    getStudentFeeItemSummary,
     addFee,
     deleteFee,
     getConcessions,

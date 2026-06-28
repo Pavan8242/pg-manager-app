@@ -351,10 +351,10 @@ function ExpensesReport({ month, setMonth, school }) {
 function PendingReport({ school }) {
   const rows = DB.getStudents()
     .map((s) => {
-      const fees  = DB.getFeesByStudent(s.id);
-      const paid  = fees.reduce((t, f) => t + Number(f.paidAmount  || 0), 0);
-      const total = fees.reduce((t, f) => t + Number(f.totalAmount || 0), 0);
-      return { s, paid, total, pending: total - paid };
+      const structure   = DB.getFeeStructureByClass(s.classId);
+      const concessions = DB.getConcessionsByStudent(s.id);
+      const { totalOwed, totalPaid, pending } = DB.getStudentFeeSummary(s.id, structure, concessions);
+      return { s, paid: totalPaid, total: totalOwed, pending };
     })
     .filter((r) => r.pending > 0)
     .sort((a, b) => b.pending - a.pending);

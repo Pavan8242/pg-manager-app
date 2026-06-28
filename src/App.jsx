@@ -311,7 +311,9 @@ export function App() {
         activeSessionId={activeSession}
         onSwitchSession={switchSession}
       />
-      <main className="page-content">
+      {/* Slot for FeesPage header — rendered here so it never scrolls */}
+      {page === "fees" && <div id="fee-header-slot" />}
+      <main className={`page-content${page === "fees" ? " page-content--fees" : ""}`}>
         {/* Dashboard stays mounted permanently — prevents logo re-decode corruption */}
         <div className={`page-slide${page === "dashboard" ? " page-active" : " page-hidden"}`}>
           <Dashboard setPage={navigateTo} school={school} logo={stableLogo} licenseStatus={currentLicenseStatus} />

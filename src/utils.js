@@ -272,7 +272,7 @@ export function buildHtmlDocument(bodyHtml) {
       border: 2px solid #1565c0;
       border-radius: 10px;
       padding: 18px;
-      max-width: 480px;
+      width: 100%;
       margin: 0 auto;
     }
     .receipt-meta {
@@ -350,16 +350,16 @@ export function buildHtmlDocument(bodyHtml) {
  * @param {string} htmlContent  - The inner HTML to render (will be wrapped in buildHtmlDocument)
  * @param {string} [fileName]   - Optional base name (without extension), e.g. "Students_Report_2026-06-17"
  */
-export async function printPDF(htmlContent, fileName) {
+export async function printPDF(htmlContent, fileName, displayName) {
   const fullHtml = buildHtmlDocument(htmlContent);
 
   if (isCapacitor()) {
     try {
       const { PdfGenerator } = await import("@capgo/capacitor-pdf-generator");
       const { Filesystem, Directory } = await import("@capacitor/filesystem");
-      const { LocalNotifications } = await import("@capacitor/local-notifications");
+      const { FileOpener } = await import("@capacitor-community/file-opener");
 
-      // Generate PDF as base64 from the HTML string
+      // Generate PDF as base64
       const result = await PdfGenerator.fromData({
         data: fullHtml,
         documentSize: "A4",
@@ -375,112 +375,39 @@ export async function printPDF(htmlContent, fileName) {
       const safeName = (fileName || `Report_${Date.now()}`).replace(/[^a-zA-Z0-9_\-]/g, "_");
       const pdfName = `${safeName}.pdf`;
 
-      // Save directly to Documents/Downloads folder
+      // Write to Cache directory
       await Filesystem.writeFile({
         path: pdfName,
         data: result.base64,
-        directory: Directory.Documents,
+        directory: Directory.Cache,
         recursive: true,
       });
 
-      // Get the real file:// URI so tapping the notification can open it
-      const { uri: fileUri } = await Filesystem.getUri({
+      const { uri } = await Filesystem.getUri({
         path: pdfName,
-        directory: Directory.Documents,
+        directory: Directory.Cache,
       });
 
-      // Post the download notification — permission was already granted at login
-      // via requestAppPermissions(). If somehow not granted, schedule() will
-      // silently fail which is acceptable.
-      try {
-        // Register the "open file" action type once
-        await LocalNotifications.registerActionTypes({
-          types: [
-            {
-              id: "PDF_DOWNLOAD",
-              actions: [
-                { id: "open", title: "Open", foreground: true },
-              ],
-            },
-          ],
-        });
-
-        await LocalNotifications.schedule({
-          notifications: [
-            {
-              id: Math.floor(Math.random() * 100000),
-              title: "Download complete",
-              body: pdfName,
-              actionTypeId: "PDF_DOWNLOAD",
-              // Extra data carried to the tap handler
-              extra: { fileUri },
-              // Show in notification drawer even while app is in foreground
-              ongoing: false,
-              autoCancel: true,
-              smallIcon: "ic_stat_file_download",   // falls back to app icon if absent
-              iconColor: "#1565C0",
-              sound: "default",                     // plays device default notification sound
-              channelId: "school_manager_v2",        // routes into our high-importance channel
-              attachments: undefined,
-              schedule: { at: new Date(Date.now() + 100) },
-            },
-          ],
-        });
-
-        // Handle tap on the notification body OR the "Open" action button
-        await LocalNotifications.addListener(
-          "localNotificationActionPerformed",
-          async (action) => {
-            const uri = action.notification.extra?.fileUri;
-            if (!uri) return;
-            try {
-              // Open the PDF with the device's default PDF viewer via _system target
-              window.open(uri, "_system");
-            } catch (openErr) {
-              console.warn("Could not open PDF:", openErr);
-            }
-          },
-        );
-      } catch (notifErr) {
-        console.debug("Could not post download notification:", notifErr?.message);
-      }
-
-      // Also fire the in-app toast as a quick visual confirmation
-      window.dispatchEvent(new CustomEvent("app:toast", { detail: `✓ PDF saved: ${pdfName}` }));
+      // Open with system PDF viewer — shows "Open with" chooser
+      await FileOpener.open({
+        filePath: uri,
+        contentType: "application/pdf",
+        openWithDefault: false, // always show chooser
+      });
 
     } catch (err) {
-      console.error("Capacitor PDF download failed:", err);
-      // Fallback: generate PDF and open share sheet so user can still save it
-      try {
-        const { PdfGenerator } = await import("@capgo/capacitor-pdf-generator");
-        const { Filesystem, Directory } = await import("@capacitor/filesystem");
-        const { Share } = await import("@capacitor/share");
-
-        const result = await PdfGenerator.fromData({
-          data: fullHtml,
-          documentSize: "A4",
-          orientation: "portrait",
-          type: "base64",
-          fileName: "report.pdf",
-        });
-
-        if (result?.base64) {
-          const safeName = (fileName || `Report_${Date.now()}`).replace(/[^a-zA-Z0-9_\-]/g, "_");
-          const pdfName = `${safeName}.pdf`;
-          await Filesystem.writeFile({
-            path: pdfName,
-            data: result.base64,
-            directory: Directory.Cache,
-          });
-          const { uri } = await Filesystem.getUri({ directory: Directory.Cache, path: pdfName });
-          await Share.share({ title: "School Manager Report", url: uri, dialogTitle: "Save PDF" });
-        } else {
-          _printInNewWindow(fullHtml);
-        }
-      } catch (fallbackErr) {
-        console.error("PDF fallback also failed:", fallbackErr);
-        _printInNewWindow(fullHtml);
+      // User dismissed the chooser — do nothing
+      const msg = err?.message || "";
+      if (
+        msg.toLowerCase().includes("cancel") ||
+        msg.toLowerCase().includes("dismiss") ||
+        msg.toLowerCase().includes("denied") ||
+        msg.toLowerCase().includes("no activity")
+      ) {
+        return;
       }
+      console.error("Capacitor PDF generation failed:", err);
+      _printInNewWindow(fullHtml);
     }
   } else {
     _printInNewWindow(fullHtml);
@@ -545,8 +472,17 @@ export async function sharePDF(htmlContent, title = "School Manager Report") {
         dialogTitle: "Share Report",
       });
     } catch (err) {
+      // Share cancelled by user — do nothing
+      const msg = err?.message || "";
+      if (
+        msg.toLowerCase().includes("cancel") ||
+        msg.toLowerCase().includes("dismiss") ||
+        msg.toLowerCase().includes("denied")
+      ) {
+        return;
+      }
       console.error("PDF generation/share failed:", err);
-      // Fallback to print dialog
+      // Fallback to print dialog only for real errors
       _printInNewWindow(fullHtml);
     }
   } else {
@@ -596,7 +532,7 @@ function _printInNewWindow(fullHtml) {
 }
 
 /** Shared print page wrapper — adds school header + footer */
-export function printPage({ schoolName, schoolLogo, title, subtitle, bodyHtml, fileName }) {
+export function printPage({ schoolName, schoolLogo, title, subtitle, bodyHtml, fileName, displayName }) {
   const safeSchoolName = escapeHtml(schoolName || "School Manager");
   const safeTitle      = escapeHtml(title || "Report");
   const safeSubtitle   = subtitle ? escapeHtml(subtitle) : "";
@@ -635,5 +571,5 @@ export function printPage({ schoolName, schoolLogo, title, subtitle, bodyHtml, f
         ${safeSchoolName} &nbsp;·&nbsp; Generated on ${now}
       </div>
     </div>
-  `, resolvedFileName);
+  `, resolvedFileName, displayName);
 }
