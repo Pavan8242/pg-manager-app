@@ -67,7 +67,9 @@ export function StaffPage({ tick, openSheet }) {
           <ListItem
             key={s.id}
             onClick={() => openSheet({ type: "staffProfile", item: s })}
-            avatar={s.name.charAt(0).toUpperCase()}
+            avatar={
+              s.photo ? <img src={s.photo} alt="" /> : s.name.charAt(0).toUpperCase()
+            }
             title={s.name}
             sub={`${s.designation || "Staff"} · ${s.staffType}`}
             extra={s.mobile || ""}

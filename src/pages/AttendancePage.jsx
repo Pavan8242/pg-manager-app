@@ -781,7 +781,7 @@ function StaffAttendanceTab({ tick, refresh, toast, staffList }) {
       {staffList.map((s) => (
         <AttRow
           key={s.id}
-          avatar={s.name.charAt(0).toUpperCase()}
+          avatar={s.photo ? <img src={s.photo} alt="" /> : s.name.charAt(0).toUpperCase()}
           name={s.name}
           sub={`${s.designation || s.staffType} · tap to view calendar`}
           status={staffStatus[s.id]}
