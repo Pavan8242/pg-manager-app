@@ -29,6 +29,19 @@ export const DB = (() => {
     localStorage.setItem(key(name), JSON.stringify(val));
   }
 
+  // ── School-scoped settings (key-value store) ──────────────
+  function getSetting(settingKey, defaultValue = null) {
+    if (!_schoolId) return defaultValue;
+    const settings = JSON.parse(localStorage.getItem(key("settings"))) || {};
+    return settingKey in settings ? settings[settingKey] : defaultValue;
+  }
+  function setSetting(settingKey, value) {
+    if (!_schoolId) return;
+    const settings = JSON.parse(localStorage.getItem(key("settings"))) || {};
+    settings[settingKey] = value;
+    localStorage.setItem(key("settings"), JSON.stringify(settings));
+  }
+
   // ── UID generator ─────────────────────────────────────────
   function uid() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
@@ -761,6 +774,8 @@ export const DB = (() => {
     setSchool,
     getSchoolId,
     uid,
+    getSetting,
+    setSetting,
     today,
     fmtDate,
     thisMonth,

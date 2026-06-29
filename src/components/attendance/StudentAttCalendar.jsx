@@ -2,7 +2,7 @@ import React, { useMemo, useState } from "react";
 import { DB } from "../../db.js";
 import { STATUS_CONFIG, MONTH_NAMES, DAY_NAMES } from "./attendanceConfig.js";
 
-export function StudentAttCalendar({ student, classId, onBack }) {
+export function StudentAttCalendar({ student, classId, tick, onBack }) {
   const [yearMon, setYearMon] = useState(() => {
     const t = new Date();
     return { year: t.getFullYear(), mon: t.getMonth() + 1 };
@@ -13,7 +13,7 @@ export function StudentAttCalendar({ student, classId, onBack }) {
   const daysInMonth = new Date(year, mon, 0).getDate();
   const firstDayIdx = new Date(year, mon - 1, 1).getDay();
 
-  const holidays = useMemo(() => DB.getHolidays(), []);
+  const holidays = useMemo(() => DB.getHolidays(), [tick]);
 
   const dayData = useMemo(() => {
     const recs = DB.getAttByClassMonth(classId, month);

@@ -293,11 +293,317 @@ function InlineConcessionSection({ student, concessions, askConfirm, refresh, to
   );
 }
 
+/* ── PAYMENT HISTORY DOWNLOAD MODAL ── */
+function DownloadHistoryModal({ student, fees, structure, concessions, itemSummary, grossOwed, totalDiscount, totalOwed, totalPaid, school, onClose }) {
+  const today = new Date().toISOString().split("T")[0];
+  const [filter, setFilter] = useState("all");
+  const [fromDate, setFromDate] = useState(() => {
+    const d = new Date(); d.setDate(d.getDate() - 30);
+    return d.toISOString().split("T")[0];
+  });
+  const [toDate, setToDate] = useState(today);
+
+  function getDateRange() {
+    const now = new Date();
+    if (filter === "7days") {
+      const from = new Date(); from.setDate(from.getDate() - 6);
+      return { from: from.toISOString().split("T")[0], to: today };
+    }
+    if (filter === "month") {
+      const from = new Date(); from.setDate(from.getDate() - 29);
+      return { from: from.toISOString().split("T")[0], to: today };
+    }
+    if (filter === "custom") {
+      return { from: fromDate, to: toDate };
+    }
+    return { from: null, to: null }; // all
+  }
+
+  function getFilteredFees() {
+    const { from, to } = getDateRange();
+    if (!from) return [...fees].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    return [...fees]
+      .filter(f => f.date >= from && f.date <= to)
+      .sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  }
+
+  function buildHistoryPrintHtml(filteredFees) {
+    const cls = DB.getClassById(student.classId);
+    const { from, to } = getDateRange();
+    const periodLabel = filter === "all"
+      ? "All Time"
+      : filter === "7days"
+        ? "Last 7 Days"
+        : filter === "month"
+          ? "Last 30 Days"
+          : `${DB.fmtDate(from)} – ${DB.fmtDate(to)}`;
+
+    const sortedAll = [...fees].sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+
+    // Build running balance map across all fees (for accurate balance column)
+    let runningPaid = 0;
+    const balanceMap = {};
+    for (const f of sortedAll) {
+      runningPaid += Number(f.paidAmount || 0);
+      balanceMap[f.id] = totalOwed - runningPaid;
+    }
+
+    const filteredTotal = filteredFees.reduce((s, f) => s + Number(f.paidAmount || 0), 0);
+    const balance = totalOwed - totalPaid;
+
+    // Transaction rows — clean, no extra clutter
+    const rowsHtml = filteredFees.length === 0
+      ? `<tr><td colspan="5" style="text-align:center;padding:16px;color:#888;">No payments in this period.</td></tr>`
+      : filteredFees.map((f, idx) => {
+          const bal = balanceMap[f.id];
+          const balText = bal > 0 ? `${money(bal)} due` : bal < 0 ? `${money(-bal)} adv.` : "Cleared";
+          const balColor = bal > 0 ? "#e65100" : bal < 0 ? "#1565c0" : "#2e7d32";
+          const rowBg = idx % 2 !== 0 ? "background:#f5f7ff;" : "";
+          return `<tr style="${rowBg}">
+            <td style="padding:7px 8px;border-bottom:1px solid #e8eaf0;color:#888;">${idx + 1}</td>
+            <td style="padding:7px 8px;border-bottom:1px solid #e8eaf0;">${DB.fmtDate(f.date)}</td>
+            <td style="padding:7px 8px;border-bottom:1px solid #e8eaf0;">${f.label || f.feeType || "—"}${f.receiptNo ? `<br><span style="font-size:10px;color:#999;">#${f.receiptNo} · ${f.paymentMode || ""}</span>` : (f.paymentMode ? `<br><span style="font-size:10px;color:#999;">${f.paymentMode}</span>` : "")}</td>
+            <td style="padding:7px 8px;border-bottom:1px solid #e8eaf0;text-align:right;font-weight:700;color:#1565c0;">${money(f.paidAmount)}</td>
+            <td style="padding:7px 8px;border-bottom:1px solid #e8eaf0;text-align:right;color:${balColor};font-size:11px;">${balText}</td>
+          </tr>`;
+        }).join("");
+
+    return `
+      <!-- Student details strip -->
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px;background:#f8faff;border-radius:6px;">
+        <tr>
+          <td style="padding:8px 10px;color:#555;width:110px;">Student</td>
+          <td style="padding:8px 10px;font-weight:700;">${student.name}</td>
+          <td style="padding:8px 10px;color:#555;width:90px;">Class</td>
+          <td style="padding:8px 10px;font-weight:700;">${cls?.displayName || "—"}</td>
+        </tr>
+        <tr>
+          <td style="padding:4px 10px 8px;color:#555;">Roll No.</td>
+          <td style="padding:4px 10px 8px;font-weight:700;">${student.rollNo || "—"}</td>
+          <td style="padding:4px 10px 8px;color:#555;">Period</td>
+          <td style="padding:4px 10px 8px;font-weight:700;">${periodLabel}</td>
+        </tr>
+      </table>
+
+      <!-- 3-box summary: Net Payable | Paid | Balance -->
+      <div class="summary-row" style="margin-bottom:18px;">
+        <div class="summary-cell">
+          <div class="summary-label">Net Payable</div>
+          <div class="summary-value blue">${money(totalOwed)}</div>
+          ${totalDiscount > 0 ? `<div style="font-size:10px;color:#2e7d32;margin-top:3px;">${money(totalDiscount)} off</div>` : ""}
+        </div>
+        <div class="summary-cell">
+          <div class="summary-label">Total Paid</div>
+          <div class="summary-value green">${money(totalPaid)}</div>
+        </div>
+        <div class="summary-cell">
+          <div class="summary-label">${balance > 0 ? "Balance Due" : balance < 0 ? "Advance" : "Status"}</div>
+          <div class="summary-value ${balance > 0 ? "orange" : "green"}">${balance === 0 ? "Cleared" : money(Math.abs(balance))}</div>
+        </div>
+      </div>
+
+      <!-- Transactions table -->
+      <div style="font-size:12px;font-weight:700;color:#555;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px;">
+        Payment Transactions
+        <span style="font-size:11px;font-weight:400;color:#aaa;margin-left:6px;text-transform:none;">${periodLabel}${filteredFees.length > 0 ? ` · ${filteredFees.length} record${filteredFees.length > 1 ? "s" : ""}` : ""}</span>
+      </div>
+      <table class="print-table" style="margin-bottom:20px;">
+        <thead>
+          <tr>
+            <th style="width:28px;">#</th>
+            <th>Date</th>
+            <th>Fee Item</th>
+            <th style="text-align:right;">Paid</th>
+            <th style="text-align:right;">Balance</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+        <tfoot>
+          <tr style="background:#e8edf5;">
+            <td colspan="3" style="padding:8px 8px;font-weight:700;color:#333;">Period Total</td>
+            <td style="padding:8px;text-align:right;font-weight:800;font-size:14px;color:#1565c0;">${money(filteredTotal)}</td>
+            <td></td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- Signature line -->
+      <div style="display:table;width:100%;margin-top:16px;border-top:1px dashed #dde;padding-top:10px;">
+        <div style="display:table-cell;font-size:11px;color:#aaa;">Authorised Signature: _________________</div>
+        <div style="display:table-cell;text-align:right;font-size:11px;color:#aaa;">Seal</div>
+      </div>`;
+  }
+
+  function handleDownload() {
+    const filteredFees = getFilteredFees();
+    const { from, to } = getDateRange();
+    const cls = DB.getClassById(student.classId);
+    const periodLabel = filter === "all" ? "All_Time"
+      : filter === "7days" ? "Last_7_Days"
+      : filter === "month" ? "Last_30_Days"
+      : `${from}_to_${to}`;
+    const safeName = student.name.replace(/[^a-zA-Z0-9]/g, "_");
+    const bodyHtml = buildHistoryPrintHtml(filteredFees);
+    const { from: f, to: t } = getDateRange();
+    const subtitle = filter === "custom" && f && t
+      ? `${DB.fmtDate(f)} – ${DB.fmtDate(t)}`
+      : filter === "7days" ? "Last 7 Days"
+      : filter === "month" ? "Last 30 Days"
+      : cls?.displayName || "";
+    printPage({
+      schoolName: school?.name,
+      schoolLogo: school?.logo,
+      title: `Payment History — ${student.name}`,
+      subtitle,
+      fileName: `Payment_History_${safeName}_${periodLabel}`,
+      displayName: `${student.name} · Payment History`,
+      bodyHtml,
+    });
+  }
+
+  function handleShare() {
+    const filteredFees = getFilteredFees();
+    const { from, to } = getDateRange();
+    const cls = DB.getClassById(student.classId);
+    const bodyHtml = buildHistoryPrintHtml(filteredFees);
+    const subtitle = filter === "custom" && from && to
+      ? `${DB.fmtDate(from)} – ${DB.fmtDate(to)}`
+      : filter === "7days" ? "Last 7 Days"
+      : filter === "month" ? "Last 30 Days"
+      : cls?.displayName || "";
+    const title = `Payment History — ${student.name}`;
+    sharePDF(buildReceiptPageHtml({ school, title, subtitle, bodyHtml }), title);
+  }
+
+  const filteredCount = getFilteredFees().length;
+
+  return createPortal(
+    <div
+      className="overlay active"
+      style={{ zIndex: 1100 }}
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="sheet" style={{ maxHeight: "85vh" }}>
+        <div className="sheet-handle" />
+        <div className="sheet-header">
+          <div className="sheet-title">Download Payment History</div>
+          <button className="sheet-close" onClick={onClose}>
+            <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg>
+          </button>
+        </div>
+        <div className="sheet-body">
+          <div className="text-sm text-muted" style={{ marginBottom: 14 }}>
+            Select a period to include in the receipts list.
+          </div>
+
+          {/* Filter buttons */}
+          <div style={{ display: "flex", gap: 8, marginBottom: 16, flexWrap: "wrap" }}>
+            {[
+              { key: "all", label: "All Time" },
+              { key: "7days", label: "Last 7 Days" },
+              { key: "month", label: "Last 30 Days" },
+              { key: "custom", label: "Custom Range" },
+            ].map(opt => (
+              <button
+                key={opt.key}
+                onClick={() => setFilter(opt.key)}
+                style={{
+                  padding: "7px 14px",
+                  borderRadius: "var(--radius-sm)",
+                  border: filter === opt.key ? "2px solid var(--primary)" : "1.5px solid var(--border)",
+                  background: filter === opt.key ? "var(--primary-light)" : "var(--white)",
+                  color: filter === opt.key ? "var(--primary)" : "var(--text)",
+                  fontWeight: filter === opt.key ? 700 : 400,
+                  fontSize: 13,
+                  cursor: "pointer",
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Custom date inputs */}
+          {filter === "custom" && (
+            <div style={{ display: "flex", gap: 10, marginBottom: 16 }}>
+              <div style={{ flex: 1 }}>
+                <div className="text-xs text-muted" style={{ marginBottom: 4 }}>From</div>
+                <input
+                  type="date"
+                  className="form-control"
+                  value={fromDate}
+                  max={toDate}
+                  onChange={e => setFromDate(e.target.value)}
+                  style={{ width: "100%" }}
+                />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div className="text-xs text-muted" style={{ marginBottom: 4 }}>To</div>
+                <input
+                  type="date"
+                  className="form-control"
+                  value={toDate}
+                  min={fromDate}
+                  max={today}
+                  onChange={e => setToDate(e.target.value)}
+                  style={{ width: "100%" }}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Preview count */}
+          <div
+            className="prereq-banner"
+            style={{
+              background: filteredCount > 0 ? "var(--primary-light)" : "var(--bg)",
+              border: `1px solid ${filteredCount > 0 ? "rgba(21,101,192,0.2)" : "var(--border)"}`,
+              marginBottom: 16,
+            }}
+          >
+            <div style={{ flex: 1 }}>
+              <div
+                className="prereq-text"
+                style={{ color: filteredCount > 0 ? "var(--primary)" : "var(--muted)" }}
+              >
+                {filteredCount > 0
+                  ? `${filteredCount} payment record${filteredCount > 1 ? "s" : ""} will be included`
+                  : "No payments in this period"}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 10 }}>
+            <button
+              className="btn btn-primary"
+              style={{ flex: 1 }}
+              disabled={filteredCount === 0}
+              onClick={handleDownload}
+            >
+              ↓ Download / Print
+            </button>
+            <button
+              className="btn btn-outline"
+              style={{ flex: 1 }}
+              disabled={filteredCount === 0}
+              onClick={handleShare}
+            >
+              ↑ Share PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 /* ── FEE BREAKUP SHEET (inline modal inside page) ── */
 function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, refresh, toast, school }) {
   const fees = DB.getFeesByStudent(student.id);
   const structure = DB.getFeeStructureByClass(classId);
   const concessions = DB.getConcessionsByStudent(student.id);
+  const [showDownloadModal, setShowDownloadModal] = useState(false);
 
   const { grossOwed, totalDiscount, totalOwed, totalPaid, pending, advance } =
     DB.getStudentFeeSummary(student.id, structure, concessions);
@@ -504,6 +810,7 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
   }
 
   return (
+    <>
     <div
       className="overlay active"
       onClick={(e) => e.target === e.currentTarget && onClose()}
@@ -635,7 +942,23 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
         />
 
         {/* Payment history */}
-        <div className="font-bold text-sm mb-8">Payment History</div>
+        <div className="flex-between mb-8">
+          <div className="font-bold text-sm">Payment History</div>
+          {fees.length > 0 && (
+            <button
+              className="btn btn-outline btn-xs"
+              style={{ display: "inline-flex", alignItems: "center", gap: 4 }}
+              onClick={() => setShowDownloadModal(true)}
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              Download
+            </button>
+          )}
+        </div>
         {fees.length === 0 ? (
           <div className="text-muted text-sm" style={{ padding: "8px 0", marginBottom: 12 }}>
             No payments recorded yet.
@@ -710,6 +1033,24 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
         </div>{/* end sheet-body */}
       </div>
     </div>
+
+    {/* Download history modal */}
+    {showDownloadModal && (
+      <DownloadHistoryModal
+        student={student}
+        fees={fees}
+        structure={structure}
+        concessions={concessions}
+        itemSummary={itemSummary}
+        grossOwed={grossOwed}
+        totalDiscount={totalDiscount}
+        totalOwed={totalOwed}
+        totalPaid={totalPaid}
+        school={school}
+        onClose={() => setShowDownloadModal(false)}
+      />
+    )}
+    </>
   );
 }
 
@@ -721,6 +1062,18 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm, school }
     return cls.length > 0 ? cls[0].id : "";
   });
   const [selectedStudent, setSelectedStudent] = useState(null);
+
+  // ── Fee → Income toggle ────────────────────────────────────
+  const [feeAutoIncome, setFeeAutoIncome] = useState(
+    () => DB.getSetting("feeAutoIncome", false)
+  );
+  function toggleFeeAutoIncome() {
+    const next = !feeAutoIncome;
+    DB.setSetting("feeAutoIncome", next);
+    setFeeAutoIncome(next);
+    toast(next ? "Fee collections will auto-add to income" : "Auto income sync disabled");
+    haptic("light");
+  }
 
   const classId = selectedClassId || (classes.length > 0 ? classes[0].id : "");
   const classIds = classes.map((c) => c.id);
@@ -797,6 +1150,38 @@ export function FeesPage({ tick, refresh, toast, openSheet, askConfirm, school }
       <div className="stat-grid" style={{ marginBottom: 10 }}>
         <StatCard label="Collected" value={money(paid)} cls="green" />
         <StatCard label="Pending" value={money(pending)} cls="orange" />
+      </div>
+
+      {/* ── Auto-add fee to income toggle ── */}
+      <div style={{
+        display: "flex", alignItems: "center", justifyContent: "space-between",
+        background: "var(--card-bg, #fff)", border: "1px solid var(--border)",
+        borderRadius: "var(--radius)", padding: "10px 14px", marginBottom: 8,
+      }}>
+        <div>
+          <div className="font-bold text-sm">Add Fee to Income</div>
+          <div className="text-xs text-muted" style={{ marginTop: 2 }}>
+            Each fee collection auto-appears in Expenses → Income
+          </div>
+        </div>
+        <button
+          onClick={toggleFeeAutoIncome}
+          style={{
+            position: "relative", width: 44, height: 24, borderRadius: 12,
+            border: "none", cursor: "pointer", padding: 0, flexShrink: 0,
+            background: feeAutoIncome ? "var(--primary, #1976d2)" : "var(--border, #ccc)",
+            transition: "background 0.2s",
+          }}
+          aria-label="Toggle auto-add fee to income"
+        >
+          <span style={{
+            position: "absolute", top: 3,
+            left: feeAutoIncome ? 23 : 3,
+            width: 18, height: 18, borderRadius: "50%",
+            background: "#fff", transition: "left 0.2s",
+            boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
+          }} />
+        </button>
       </div>
 
       {hasClasses && (

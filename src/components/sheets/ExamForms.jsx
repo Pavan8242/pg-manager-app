@@ -43,7 +43,13 @@ function SubjectInput({ value, onChange, onAdd, suggestions }) {
         <div className="suggest-dropdown">
           {filtered.map((s) => (
             <button key={s} type="button" className="suggest-option"
-              onPointerDown={(e) => { e.preventDefault(); onChange(s); setOpen(false); setTimeout(onAdd, 0); }}>
+              onPointerDown={(e) => {
+                e.preventDefault();
+                setOpen(false);
+                // Pass the selected suggestion directly to onAdd to avoid
+                // stale state — don't rely on onChange + setTimeout
+                onAdd(s);
+              }}>
               {s}
             </button>
           ))}
@@ -59,9 +65,11 @@ export function ExamCreateForm({ close, refresh, toast }) {
   const [subject, setSubject] = useState("");
   const [subjects, setSubjects] = useState([]);
 
-  function addSubject() {
-    const n = subject.trim();
-    if (!n || subjects.some((s) => s.toLowerCase() === n.toLowerCase())) return;
+  function addSubject(directValue) {
+    const n = (directValue ?? subject).trim();
+    if (!n) return;
+    if (n.length < 5) return toast("Subject name must be at least 5 characters");
+    if (subjects.some((s) => s.toLowerCase() === n.toLowerCase())) return toast("Subject already added");
     setSubjects([...subjects, n]);
     setSubject("");
   }

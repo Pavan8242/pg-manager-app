@@ -43,6 +43,7 @@ export function FeeCollectForm({ sheet, close, refresh, toast }) {
     // All items saved in one sitting share a receiptGroupId
     const receiptGroupId = DB.uid();
     let saved = 0;
+    let totalSaved = 0;
     for (const item of structure) {
       const amt = Number(amounts[item.id] || 0);
       if (amt > 0) {
@@ -52,9 +53,33 @@ export function FeeCollectForm({ sheet, close, refresh, toast }) {
           receiptGroupId,
         });
         saved++;
+        totalSaved += amt;
       }
     }
     if (!saved) return toast("Enter at least one amount");
+
+    // Auto-add to income if the setting is enabled
+    if (DB.getSetting("feeAutoIncome", false) && totalSaved > 0) {
+      const student = DB.getStudentById(studentId);
+      const cls = DB.getClasses().find((c) => c.id === classId);
+      const labels = structure
+        .filter((item) => Number(amounts[item.id] || 0) > 0)
+        .map((item) => item.label)
+        .join(", ");
+      DB.addExpense({
+        type:              "income",
+        title:             labels || "Fee Collection",
+        category:          "Tuition Fee",
+        amount:            totalSaved,
+        date,
+        paymentMode,
+        vendor:            student ? student.name + (cls ? ` (${cls.displayName})` : "") : "",
+        receiptNo:         receiptNo || receiptGroupId.slice(0, 8),
+        note:              "Auto-added from fee collection",
+        feeReceiptGroupId: receiptGroupId,
+      });
+    }
+
     toast(saved + " fee record(s) saved");
     haptic("light");
     refresh();

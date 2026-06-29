@@ -34,12 +34,8 @@ export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
     [tick, month, category],
   );
 
-  const income = rows
-    .filter((i) => i.type === "income")
-    .reduce((s, i) => s + Number(i.amount || 0), 0);
-  const expense = rows
-    .filter((i) => i.type === "expense")
-    .reduce((s, i) => s + Number(i.amount || 0), 0);
+  const income  = rows.filter((i) => i.type === "income") .reduce((s, i) => s + Number(i.amount || 0), 0);
+  const expense = rows.filter((i) => i.type === "expense").reduce((s, i) => s + Number(i.amount || 0), 0);
 
   function remove(id) {
     askConfirm("Delete Entry", "Delete this entry?", () => {
@@ -56,30 +52,38 @@ export function ExpensesPage({ tick, refresh, toast, openSheet, askConfirm }) {
 
       {/* Stat cards */}
       <div className="stat-grid">
-        <StatCard label="Income"  value={money(income)}           cls="green" />
-        <StatCard label="Expense" value={money(expense)}          cls="red" />
-        <StatCard
-          label="Balance"
-          value={money(income - expense)}
-          cls={income - expense < 0 ? "red" : ""}
-        />
+        <StatCard label="Income"  value={money(income)}  cls="green" />
+        <StatCard label="Expense" value={money(expense)} cls="red" />
       </div>
 
-      {/* ── Income / Expense buttons ── */}
+      {/* ── Add Income / Add Expense buttons ── */}
       <div className="exp-toggle-row">
         <button
           className="exp-toggle-btn income"
           onClick={() => openSheet({ type: "expense", entryType: "income" })}
         >
-          <span className="exp-toggle-icon">＋</span>
-          Income
+          <span className="exp-toggle-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="12" y1="8" x2="12" y2="16"/>
+              <line x1="8" y1="12" x2="16" y2="12"/>
+            </svg>
+          </span>
+          <span className="exp-toggle-label">Add Income</span>
+          <span className="exp-toggle-sub">Record money received</span>
         </button>
         <button
           className="exp-toggle-btn expense"
           onClick={() => openSheet({ type: "expense", entryType: "expense" })}
         >
-          <span className="exp-toggle-icon">－</span>
-          Expense
+          <span className="exp-toggle-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <line x1="8" y1="12" x2="16" y2="12"/>
+            </svg>
+          </span>
+          <span className="exp-toggle-label">Add Expense</span>
+          <span className="exp-toggle-sub">Record money spent</span>
         </button>
       </div>
 

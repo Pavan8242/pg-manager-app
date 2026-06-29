@@ -4,7 +4,6 @@ import { optionList } from "../../utils.js";
 import { haptic } from "../../utils/haptics.js";
 import { Field, Select, PrereqBanner } from "../UI.jsx";
 import { AttRow } from "./AttRow.jsx";
-import { InlineCalendar } from "./InlineCalendar.jsx";
 import { StudentAttCalendar } from "./StudentAttCalendar.jsx";
 import { fmtDateDisplay } from "./attendanceConfig.js";
 
@@ -71,6 +70,7 @@ export function StudentsAttendanceTab({ tick, refresh, toast, classes, onClassOp
       <StudentAttCalendar
         student={focusStudent}
         classId={classId}
+        tick={tick}
         onBack={() => setFocusStudent(null)}
       />
     );
@@ -108,13 +108,14 @@ export function StudentsAttendanceTab({ tick, refresh, toast, classes, onClassOp
             {classId && (
               <>
                 <div style={{ marginTop: 8, marginBottom: 4 }}>
-                  <InlineCalendar
-                    key={classId + tick}
-                    classId={classId}
-                    date={date}
-                    onDaySelect={setDate}
-                    tick={tick}
-                  />
+                  <Field label="Date">
+                    <input
+                      type="date"
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      style={{ width: "100%", padding: "8px 10px", borderRadius: 8, border: "1.5px solid var(--border)", background: "var(--bg)", color: "var(--text)", fontSize: 14 }}
+                    />
+                  </Field>
                 </div>
                 <div style={{ textAlign: "center", fontSize: 12, fontWeight: 700, color: "var(--primary)", marginBottom: 8, padding: "5px 10px", background: "var(--primary-light)", borderRadius: 8 }}>
                   {fmtDateDisplay(date)}
