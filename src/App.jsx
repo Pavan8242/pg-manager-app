@@ -38,11 +38,13 @@ export function App() {
   const [onboardingSchool, setOnboardingSchool] = useState(null);
 
   // Run license check synchronously so we never sit in "checking" state
-  // In dev mode (localhost / Vite dev server) skip the license gate entirely
+  // Always call ensureInstallDate so the trial clock starts from first launch,
+  // regardless of dev/prod — otherwise checkLicense() returns "trial_expired"
+  // on a fresh install before the date is written.
   const isDev = import.meta.env.DEV;
+  ensureInstallDate();
   const initialLicense = (() => {
     if (isDev) return { status: "trial", daysLeft: 15 };
-    ensureInstallDate();
     return checkLicense();
   })();
   const isLicenseBlocked =
@@ -249,7 +251,12 @@ export function App() {
   }, [school?.logo]);  // eslint-disable-line react-hooks/exhaustive-deps
 
   // Must be declared before any conditional returns (Rules of Hooks)
-  const currentLicenseStatus = useMemo(() => checkLicense(), [tick]); // eslint-disable-line react-hooks/exhaustive-deps
+  // In dev mode return the same mock as initialLicense so banners/progress bars
+  // always render correctly during development without needing a real install date.
+  const currentLicenseStatus = useMemo(
+    () => (isDev ? { status: "trial", daysLeft: 15 } : checkLicense()),
+    [tick] // eslint-disable-line react-hooks/exhaustive-deps
+  );
 
   function logout(force = false) {
     if (!force) {

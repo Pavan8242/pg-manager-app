@@ -2450,36 +2450,31 @@ textarea.form-control {
 .legal-modal-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--surface);
   z-index: 300;
   display: flex;
-  align-items: flex-end;
-  animation: legalOverlayIn 0.22s ease;
-}
-@keyframes legalOverlayIn {
-  from { background: rgba(0,0,0,0); }
-  to   { background: rgba(0,0,0,0.55); }
+  align-items: stretch;
 }
 .legal-modal {
   background: var(--surface);
   width: 100%;
-  max-height: 92svh; /* svh avoids nav-bar clipping on Android */
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  height: 100%;
+  border-radius: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: legalSheetIn 0.28s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: legalPageIn 0.28s cubic-bezier(0.32, 0.72, 0, 1);
   will-change: transform;
 }
-@keyframes legalSheetIn {
-  from { transform: translateY(100%); }
-  to   { transform: translateY(0); }
+@keyframes legalPageIn {
+  from { transform: translateX(100%); }
+  to   { transform: translateX(0); }
 }
 .legal-modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 20px 14px;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 20px 14px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }

@@ -97,7 +97,7 @@ export function ActivationPage({ onSuccess, reason }) {
         {/* Help */}
         <p className="activation-help">
           Need a license key? Contact us on{" "}
-          <a href="https://wa.me/917981673320" target="_blank" rel="noreferrer">
+          <a href={`https://wa.me/917981673320?text=${encodeURIComponent("Hi, I'd like to purchase a license for School Manager app.")}`} target="_blank" rel="noreferrer">
             WhatsApp
           </a>
         </p>

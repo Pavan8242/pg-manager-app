@@ -10,28 +10,31 @@ import { ExpenseForm } from "./sheets/ExpenseForm.jsx";
 import { ExamCreateForm, ExamCopyForm } from "./sheets/ExamForms.jsx";
 import { MarksForm, ViewMarksForm } from "./sheets/MarksForms.jsx";
 import { StudentProfile, StaffProfile } from "./sheets/ProfileViews.jsx";
+import { HolidayFormSheet, PublicHolidaysSheet } from "./sheets/HolidaySheets.jsx";
 
 export function SheetHost({ sheet, close, refresh, toast, openSheet, askConfirm }) {
   if (!sheet) return null;
 
   const autoTitles = {
-    class:   sheet.item ? "Edit Class"   : "Add Class",
-    student: sheet.item ? "Edit Student" : "Add Student",
-    staff:   sheet.item ? "Edit Staff"   : "Add Staff",
-    expense: sheet.item
+    class:        sheet.item ? "Edit Class"    : "Add Class",
+    student:      sheet.item ? "Edit Student"  : "Add Student",
+    staff:        sheet.item ? "Edit Staff"    : "Add Staff",
+    expense:      sheet.item
       ? "Edit Entry"
       : sheet.entryType === "income" ? "Add Income" : "Add Expense",
+    holidayForm:  sheet.item ? "Edit Holiday"  : "New Holiday",
   };
   const staticTitles = {
-    studentProfile: "Student Profile",
-    staffProfile:   "Staff Profile",
-    feeStructure:   "Fee Structure",
-    feeCollect:     "Collect Fee",
-    concession:     sheet.item ? "Edit Concession" : "Add Concession",
-    examCreate:     "Create Exam",
-    examCopy:       "Copy Exam",
-    marks:          "Enter Marks",
-    viewMarks:      "View Marks",
+    studentProfile:  "Student Profile",
+    staffProfile:    "Staff Profile",
+    feeStructure:    "Fee Structure",
+    feeCollect:      "Collect Fee",
+    concession:      sheet.item ? "Edit Concession" : "Add Concession",
+    examCreate:      "Create Exam",
+    examCopy:        "Copy Exam",
+    marks:           "Enter Marks",
+    viewMarks:       "View Marks",
+    publicHolidays:  "🇮🇳 Public Holidays",
   };
   const title = autoTitles[sheet.type] || staticTitles[sheet.type] || "";
   const props = { sheet, close, refresh, toast, openSheet, askConfirm };
@@ -60,6 +63,8 @@ export function SheetHost({ sheet, close, refresh, toast, openSheet, askConfirm 
           {sheet.type === "examCopy"       && <ExamCopyForm       {...props} />}
           {sheet.type === "marks"          && <MarksForm          {...props} />}
           {sheet.type === "viewMarks"      && <ViewMarksForm      sheet={sheet} />}
+          {sheet.type === "holidayForm"    && <HolidayFormSheet   {...props} />}
+          {sheet.type === "publicHolidays" && <PublicHolidaysSheet {...props} />}
         </div>
       </div>
     </div>

@@ -122,7 +122,7 @@ export function LicenseCard({ licenseStatus, onActivated, toast }) {
           </button>
           <p className="activation-help" style={{ marginTop: 10, marginBottom: 0, fontSize: 12 }}>
             Need a key? Contact us on{" "}
-            <a href="https://wa.me/917981673320" target="_blank" rel="noreferrer">WhatsApp</a>
+            <a href={`https://wa.me/917981673320?text=${encodeURIComponent("Hi, I'd like to purchase a license for School Manager app.")}`} target="_blank" rel="noreferrer">WhatsApp</a>
           </p>
         </div>
       )}

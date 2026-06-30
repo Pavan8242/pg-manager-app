@@ -9,6 +9,7 @@ import {
 } from "../../utils/autoBackup.js";
 import {
   isGDriveConnected, signInWithGoogle, disconnectGDrive,
+  listDriveBackups, downloadDriveFile,
 } from "../../utils/googleDrive.js";
 
 /** Write JSON to Documents folder via Capacitor Filesystem. */
@@ -50,12 +51,16 @@ async function shareFile(filename, jsonString) {
 }
 
 export function BackupCard({ toast, logout, askConfirm }) {
-  const [exporting,   setExporting]   = useState(false);
-  const [importing,   setImporting]   = useState(false);
-  const [autoEnabled, setAutoEnabled] = useState(isAutoBackupEnabled);
-  const [driveOn,     setDriveOn]     = useState(isDriveBackupEnabled);
-  const [driveConn,   setDriveConn]   = useState(isGDriveConnected);
-  const [connecting,  setConnecting]  = useState(false);
+  const [exporting,      setExporting]      = useState(false);
+  const [importing,      setImporting]      = useState(false);
+  const [autoEnabled,    setAutoEnabled]    = useState(isAutoBackupEnabled);
+  const [driveOn,        setDriveOn]        = useState(isDriveBackupEnabled);
+  const [driveConn,      setDriveConn]      = useState(isGDriveConnected);
+  const [connecting,     setConnecting]     = useState(false);
+  // Drive restore state
+  const [driveFiles,     setDriveFiles]     = useState(null);   // null = not loaded, [] = none found
+  const [loadingFiles,   setLoadingFiles]   = useState(false);
+  const [restoringDrive, setRestoringDrive] = useState(false);
   const fileRef = useRef(null);
 
   const filename   = `schoolmanager_backup_${DB.today()}.json`;
@@ -84,11 +89,16 @@ export function BackupCard({ toast, logout, askConfirm }) {
       const msg = err?.message || "Unknown error";
       if (
         msg.toLowerCase().includes("no internet") ||
-        msg.toLowerCase().includes("network") ||
+        msg.toLowerCase().includes("network")
+      ) {
+        toast("⚠️ No internet connection. Connect to Wi-Fi or mobile data and try again.");
+      } else if (msg.toLowerCase().includes("cancelled")) {
+        toast("Sign-in cancelled.");
+      } else if (
         msg.toLowerCase().includes("could not load") ||
         msg.toLowerCase().includes("failed to load")
       ) {
-        toast("⚠️ No internet connection. Connect to Wi-Fi or mobile data and try again.");
+        toast("Could not reach Google Sign-In. Please check your internet and try again.");
       } else {
         toast("Drive connection failed: " + msg);
       }
@@ -102,7 +112,53 @@ export function BackupCard({ toast, logout, askConfirm }) {
     setDriveConn(false);
     setDriveOn(false);
     setDriveBackupEnabled(false);
+    setDriveFiles(null);
     toast("Google Drive disconnected");
+  }
+
+  async function loadDriveFiles() {
+    setLoadingFiles(true);
+    try {
+      const result = await listDriveBackups();
+      if (!result.success) {
+        toast("Could not load Drive backups: " + result.error);
+        return;
+      }
+      setDriveFiles(result.files);
+      if (result.files.length === 0) {
+        toast("No backups found in Google Drive");
+      }
+    } catch (err) {
+      toast("Failed to load backups: " + (err?.message || "Unknown error"));
+    } finally {
+      setLoadingFiles(false);
+    }
+  }
+
+  function handleRestoreFromDrive(file) {
+    askConfirm(
+      "Restore from Drive",
+      `Restore "${file.name}"? This will OVERWRITE all current data.`,
+      async () => {
+        setRestoringDrive(true);
+        try {
+          const result = await downloadDriveFile(file.id);
+          if (!result.success) {
+            toast("Download failed: " + result.error);
+            return;
+          }
+          const data = JSON.parse(result.content);
+          DB.importBackup(data);
+          toast("✓ Backup restored — please login again");
+          logout(true);
+        } catch {
+          toast("Invalid backup file — could not restore");
+        } finally {
+          setRestoringDrive(false);
+          setDriveFiles(null);
+        }
+      }
+    );
   }
 
   async function handleExport() {
@@ -228,6 +284,74 @@ export function BackupCard({ toast, logout, askConfirm }) {
       <button className="btn btn-primary" onClick={handleExport} disabled={exporting} style={{ marginBottom: 10 }}>
         {exporting ? "Saving…" : "⬇  Export Backup Now"}
       </button>
+
+      {/* ── Restore from Drive ─────────────────────────── */}
+      {driveConn && (
+        <div style={{ marginBottom: 10 }}>
+          <button
+            className="btn btn-outline"
+            onClick={driveFiles ? () => setDriveFiles(null) : loadDriveFiles}
+            disabled={loadingFiles || restoringDrive}
+            style={{ width: "100%" }}
+          >
+            {loadingFiles
+              ? "Loading backups…"
+              : driveFiles
+              ? "✕  Hide Drive Backups"
+              : "☁  Restore from Google Drive"}
+          </button>
+
+          {driveFiles && driveFiles.length === 0 && (
+            <div className="text-xs text-muted" style={{ marginTop: 8, textAlign: "center" }}>
+              No backups found in Google Drive.
+            </div>
+          )}
+
+          {driveFiles && driveFiles.length > 0 && (
+            <div className="card-flat" style={{ marginTop: 8, padding: "8px 0" }}>
+              <div className="text-xs text-muted" style={{ padding: "0 12px 6px" }}>
+                Select a backup to restore:
+              </div>
+              {driveFiles.map((file) => {
+                const dateStr = file.modifiedTime
+                  ? new Date(file.modifiedTime).toLocaleDateString("en-IN", {
+                      day: "2-digit", month: "short", year: "numeric",
+                      hour: "2-digit", minute: "2-digit",
+                    })
+                  : file.name;
+                return (
+                  <button
+                    key={file.id}
+                    className="list-item"
+                    style={{
+                      display: "flex", flexDirection: "column", alignItems: "flex-start",
+                      padding: "10px 12px", width: "100%", background: "none",
+                      border: "none", borderBottom: "1px solid var(--border)",
+                      cursor: "pointer", textAlign: "left",
+                    }}
+                    disabled={restoringDrive}
+                    onClick={() => handleRestoreFromDrive(file)}
+                  >
+                    <span className="text-sm font-bold" style={{ color: "var(--primary)" }}>
+                      {file.name}
+                    </span>
+                    <span className="text-xs text-muted" style={{ marginTop: 2 }}>
+                      {dateStr}
+                    </span>
+                  </button>
+                );
+              })}
+              {restoringDrive && (
+                <div className="text-xs text-muted" style={{ padding: "8px 12px" }}>
+                  Restoring…
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {/* ────────────────────────────────────────────────── */}
+
       <button className="btn btn-outline" onClick={handleImportClick} disabled={importing}>
         {importing ? "Restoring…" : "⬆  Import / Restore Backup"}
       </button>

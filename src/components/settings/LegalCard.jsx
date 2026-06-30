@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 
 const PRIVACY_POLICY = `Privacy Policy
 Last updated: June 2026
@@ -78,6 +79,30 @@ export function LegalCard() {
   const title   = open === "privacy" ? "Privacy Policy" : "Terms & Conditions";
   const content = open === "privacy" ? PRIVACY_POLICY   : TERMS_CONDITIONS;
 
+  // Intercept Android hardware back button when a legal page is open
+  useEffect(() => {
+    if (!open) return;
+
+    let listenerHandle = null;
+
+    async function addBackListener() {
+      try {
+        const { App: CapApp } = await import("@capacitor/app");
+        listenerHandle = await CapApp.addListener("backButton", () => {
+          setOpen(null);
+        });
+      } catch {
+        // Not on native platform — ignore
+      }
+    }
+
+    addBackListener();
+
+    return () => {
+      listenerHandle?.remove?.();
+    };
+  }, [open]);
+
   return (
     <>
       <div className="card">
@@ -93,7 +118,7 @@ export function LegalCard() {
         </button>
       </div>
 
-      {open && (
+      {open && createPortal(
         <div className="legal-modal-overlay">
           <div className="legal-modal">
             <div className="legal-modal-header">
@@ -123,7 +148,8 @@ export function LegalCard() {
               })}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );

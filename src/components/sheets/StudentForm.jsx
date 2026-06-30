@@ -47,6 +47,15 @@ export function StudentForm({ sheet, close, refresh, toast, askConfirm }) {
   function save() {
     if (form.name.trim().length < 3) return toast("Enter student full name");
     if (!form.classId) return toast("Select a class");
+    if (form.rollNo.trim()) {
+      const duplicate = DB.getStudentsByClass(form.classId).find(
+        (s) =>
+          s.rollNo.trim() === form.rollNo.trim() &&
+          s.id !== sheet.item?.id,
+      );
+      if (duplicate)
+        return toast(`Roll number ${form.rollNo.trim()} is already taken by ${duplicate.name}`);
+    }
     const hasFather = form.fatherName.trim().length >= 2;
     const hasMother = form.motherName.trim().length >= 2;
     const hasGuardian = form.guardianName.trim().length >= 2;
