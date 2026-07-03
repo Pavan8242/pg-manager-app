@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DB } from "../db.js";
+import { DB, hashPassword } from "../db.js";
 import { readImage } from "../utils.js";
 import { haptic } from "../utils/haptics.js";
 import { Input, Field, Select, ImageUpload } from "./UI.jsx";
@@ -158,6 +158,37 @@ function OnboardingWizard({ school, onDone }) {
 
 export { OnboardingWizard };
 
+/* ─────────────────────────────────────────────
+   Inline error message component
+───────────────────────────────────────────── */
+function ErrorMsg({ msg }) {
+  if (!msg) return null;
+  return (
+    <div className="auth-error-msg" role="alert">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 8v4M12 16h.01" />
+      </svg>
+      {msg}
+    </div>
+  );
+}
+
+/* ─────────────────────────────────────────────
+   Success message component
+───────────────────────────────────────────── */
+function SuccessMsg({ msg }) {
+  if (!msg) return null;
+  return (
+    <div className="auth-success-msg" role="status">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+      {msg}
+    </div>
+  );
+}
+
 export function AuthScreen({ view, setView, onLogin, onCreated, toast }) {
   const [setup, setSetup] = useState({
     name: "",
@@ -167,75 +198,211 @@ export function AuthScreen({ view, setView, onLogin, onCreated, toast }) {
     answer: "",
     logo: "",
   });
+  const [setupErrors, setSetupErrors] = useState({});
+
   const [login, setLogin] = useState({ username: "", password: "" });
+  const [loginError, setLoginError] = useState("");
+  const [loginLoading, setLoginLoading] = useState(false);
+
   const [forgot, setForgot] = useState({
     answer: "",
     password: "",
     confirm: "",
   });
+  const [forgotErrors, setForgotErrors] = useState({});
+  const [forgotSuccess, setForgotSuccess] = useState("");
+
   const schools = DB.getSchools();
-  const lastSchool =
-    schools.find((s) => s.id === localStorage.getItem("lastSchoolId")) ||
-    schools[0];
+
+  // selectedSchoolId tracks which school the user has picked for login/forgot
+  const [selectedSchoolId, setSelectedSchoolId] = useState(() => {
+    return localStorage.getItem("lastSchoolId") || schools[0]?.id || "";
+  });
+
+  const selectedSchool = schools.find((s) => s.id === selectedSchoolId) || schools[0] || null;
+
+  // Clear errors and reset credential fields when switching views or selected school
+  useEffect(() => {
+    setLoginError("");
+    setSetupErrors({});
+    setForgotErrors({});
+    setForgotSuccess("");
+    setLogin({ username: "", password: "" });
+    setForgot({ answer: "", password: "", confirm: "" });
+  }, [view, selectedSchoolId]);
+
+  // Migrate any existing plaintext passwords to SHA-256 hashes on first run
+  useEffect(() => {
+    DB.migratePasswords();
+  }, []);
 
   async function onLogo(e) {
     const logo = await readImage(e.target.files[0]);
     setSetup((d) => ({ ...d, logo }));
   }
 
-  function createSchool() {
+  async function createSchool() {
+    const errors = {};
     const username = setup.username.trim().toLowerCase();
     const answer = setup.answer.trim().toLowerCase();
-    if (setup.name.trim().length < 3) return toast("Enter a valid school name");
-    if (!/^[a-z0-9._-]{3,20}$/i.test(username))
-      return toast("Username: 3–20 letters or numbers");
-    if (setup.password.length < 4)
-      return toast("Password must be at least 4 characters");
-    if (!setup.question) return toast("Choose a security question");
-    if (answer.length < 2) return toast("Enter a proper security answer");
+
+    if (setup.name.trim().length < 3)
+      errors.name = "School name must be at least 3 characters";
+    if (!username)
+      errors.username = "Username is required";
+    else if (!/^[a-z0-9._-]{3,20}$/i.test(username))
+      errors.username = "Username: 3–20 characters, letters or numbers only";
+    if (!setup.password)
+      errors.password = "Password is required";
+    else if (setup.password.length < 4)
+      errors.password = "Password must be at least 4 characters";
+    if (!setup.question)
+      errors.question = "Please choose a security question";
+    if (!answer)
+      errors.answer = "Security answer is required";
+    else if (answer.length < 2)
+      errors.answer = "Answer must be at least 2 characters";
     if (schools.some((s) => s.username.toLowerCase() === username))
-      return toast("Username already exists");
-    const s = DB.addSchool({
-      name: setup.name.trim(),
-      username,
-      password: setup.password,
-      securityQuestion: setup.question,
-      securityAnswer: answer,
-      logo: setup.logo || "",
-    });
-    haptic("medium");
-    // Fire onCreated so App can show the onboarding wizard at root level
-    // (avoids the blue-screen issue of rendering inside #loginScreen)
-    if (onCreated) onCreated(s);
-    else onLogin(s);
+      errors.username = "This username is already taken";
+
+    setSetupErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    try {
+      const hashedPassword = await hashPassword(setup.password);
+      const s = DB.addSchool({
+        name: setup.name.trim(),
+        username,
+        password: hashedPassword,
+        securityQuestion: setup.question,
+        securityAnswer: answer,
+        logo: setup.logo || "",
+      });
+      haptic("medium");
+      if (onCreated) onCreated(s);
+      else onLogin(s);
+    } catch (err) {
+      setSetupErrors({ general: "Something went wrong. Please try again." });
+    }
   }
 
-  function doLogin() {
-    const username = login.username.trim().toLowerCase();
-    const s = DB.getSchools().find(
-      (x) =>
-        x.username.toLowerCase() === username && x.password === login.password,
-    );
-    if (!s) return toast("Wrong username or password");
-    haptic("light");
-    onLogin(s);
+  async function doLogin() {
+    if (!login.username.trim()) { setLoginError("Username is required"); return; }
+    if (!login.password)        { setLoginError("Password is required"); return; }
+
+    setLoginError("");
+    setLoginLoading(true);
+    try {
+      const username = login.username.trim().toLowerCase();
+      const hashedPassword = await hashPassword(login.password);
+      // Only match against the selected school
+      const s = schools.find(
+        (x) =>
+          x.id === selectedSchool?.id &&
+          x.username.toLowerCase() === username &&
+          x.password === hashedPassword,
+      );
+      if (!s) {
+        const usernameMatch = schools.find(
+          (x) => x.id === selectedSchool?.id && x.username.toLowerCase() === username
+        );
+        setLoginError(
+          usernameMatch
+            ? "Incorrect password. Please try again."
+            : `Username not found for ${selectedSchool?.name || "this school"}.`
+        );
+        haptic("light");
+        return;
+      }
+      haptic("light");
+      onLogin(s);
+    } catch (err) {
+      setLoginError("Something went wrong. Please try again.");
+    } finally {
+      setLoginLoading(false);
+    }
   }
 
-  function resetPassword() {
-    if (!lastSchool) return toast("No school found");
-    if (
+  async function resetPassword() {
+    const errors = {};
+    if (!forgot.answer.trim())
+      errors.answer = "Please enter your security answer";
+    else if (
       forgot.answer.trim().toLowerCase() !==
-      (lastSchool.securityAnswer || "").toLowerCase().trim()
+      (selectedSchool?.securityAnswer || "").toLowerCase().trim()
     )
-      return toast("Wrong answer");
-    if (forgot.password.length < 4)
-      return toast("Password must be at least 4 characters");
-    if (forgot.password !== forgot.confirm)
-      return toast("Passwords do not match");
-    DB.updateSchool(lastSchool.id, { password: forgot.password });
-    haptic("light");
-    toast("Password reset — please login");
-    setView("login");
+      errors.answer = "That answer is incorrect. Please try again.";
+
+    if (!forgot.password)
+      errors.password = "New password is required";
+    else if (forgot.password.length < 4)
+      errors.password = "Password must be at least 4 characters";
+
+    if (!errors.password && !forgot.confirm)
+      errors.confirm = "Please confirm your new password";
+    else if (!errors.password && forgot.password !== forgot.confirm)
+      errors.confirm = "Passwords do not match";
+
+    setForgotErrors(errors);
+    setForgotSuccess("");
+    if (Object.keys(errors).length > 0) return;
+
+    if (!selectedSchool) {
+      setForgotErrors({ general: "No school account found." });
+      return;
+    }
+
+    try {
+      const hashedPassword = await hashPassword(forgot.password);
+      DB.updateSchool(selectedSchool.id, { password: hashedPassword });
+      haptic("light");
+      setForgotSuccess("Password reset successfully! Redirecting to login…");
+      setTimeout(() => {
+        setView("login");
+        setForgot({ answer: "", password: "", confirm: "" });
+      }, 1800);
+    } catch (err) {
+      setForgotErrors({ general: "Something went wrong. Please try again." });
+    }
+  }
+
+  // Allow submitting login with Enter key
+  function handleLoginKeyDown(e) {
+    if (e.key === "Enter") doLogin();
+  }
+
+  // School picker — only rendered when multiple schools exist
+  function SchoolPicker() {
+    if (schools.length <= 1) return null;
+    return (
+      <div className="school-picker">
+        <div className="school-picker-label">Select School</div>
+        <div className="school-picker-list">
+          {schools.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className={`school-picker-item${s.id === selectedSchoolId ? " active" : ""}`}
+              onClick={() => { haptic("light"); setSelectedSchoolId(s.id); }}
+            >
+              {s.logo ? (
+                <img src={s.logo} alt="" className="school-picker-logo" />
+              ) : (
+                <div className="school-picker-avatar">
+                  {s.name.charAt(0).toUpperCase()}
+                </div>
+              )}
+              <span className="school-picker-name">{s.name}</span>
+              {s.id === selectedSchoolId && (
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" style={{ marginLeft: "auto", flexShrink: 0, color: "var(--primary)" }}>
+                  <polyline points="20 6 9 17 4 12" />
+                </svg>
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -277,41 +444,63 @@ export function AuthScreen({ view, setView, onLogin, onCreated, toast }) {
           />
           <div className="login-card-title">Create School</div>
           <div className="login-card-sub">One-time setup for your school</div>
-          <Input
-            label="School Name *"
-            value={setup.name}
-            onChange={(v) => setSetup({ ...setup, name: v })}
-            placeholder="e.g. St. Mary's High School"
-          />
-          <Input
-            label="Admin Username *"
-            value={setup.username}
-            onChange={(v) => setSetup({ ...setup, username: v })}
-            placeholder="e.g. admin"
-          />
-          <Input
-            label="Password *"
-            type="password"
-            value={setup.password}
-            onChange={(v) => setSetup({ ...setup, password: v })}
-            placeholder="Min 4 characters"
-          />
-          <Field label="Security Question *">
+          {setupErrors.general && <ErrorMsg msg={setupErrors.general} />}
+          <div className="form-group">
+            <label>School Name *</label>
+            <input
+              className={`form-control${setupErrors.name ? " input-error" : ""}`}
+              type="text"
+              value={setup.name}
+              onChange={(e) => { setSetup({ ...setup, name: e.target.value }); setSetupErrors((p) => ({ ...p, name: "" })); }}
+              placeholder="e.g. St. Mary's High School"
+            />
+            <ErrorMsg msg={setupErrors.name} />
+          </div>
+          <div className="form-group">
+            <label>Admin Username *</label>
+            <input
+              className={`form-control${setupErrors.username ? " input-error" : ""}`}
+              type="text"
+              value={setup.username}
+              onChange={(e) => { setSetup({ ...setup, username: e.target.value }); setSetupErrors((p) => ({ ...p, username: "" })); }}
+              placeholder="e.g. admin"
+            />
+            <ErrorMsg msg={setupErrors.username} />
+          </div>
+          <div className="form-group">
+            <label>Password *</label>
+            <input
+              className={`form-control${setupErrors.password ? " input-error" : ""}`}
+              type="password"
+              value={setup.password}
+              onChange={(e) => { setSetup({ ...setup, password: e.target.value }); setSetupErrors((p) => ({ ...p, password: "" })); }}
+              placeholder="Min 4 characters"
+            />
+            <ErrorMsg msg={setupErrors.password} />
+          </div>
+          <div className="form-group">
+            <label>Security Question *</label>
             <Select
               value={setup.question}
-              onChange={(v) => setSetup({ ...setup, question: v })}
+              onChange={(v) => { setSetup({ ...setup, question: v }); setSetupErrors((p) => ({ ...p, question: "" })); }}
               options={[
                 { value: "", label: "-- Choose a question --" },
                 ...QUESTIONS.map((q) => ({ value: q, label: q })),
               ]}
             />
-          </Field>
-          <Input
-            label="Security Answer *"
-            value={setup.answer}
-            onChange={(v) => setSetup({ ...setup, answer: v })}
-            placeholder="Your answer"
-          />
+            <ErrorMsg msg={setupErrors.question} />
+          </div>
+          <div className="form-group">
+            <label>Security Answer *</label>
+            <input
+              className={`form-control${setupErrors.answer ? " input-error" : ""}`}
+              type="text"
+              value={setup.answer}
+              onChange={(e) => { setSetup({ ...setup, answer: e.target.value }); setSetupErrors((p) => ({ ...p, answer: "" })); }}
+              placeholder="Your answer"
+            />
+            <ErrorMsg msg={setupErrors.answer} />
+          </div>
           <button className="btn btn-primary" onClick={createSchool}>
             Create School &amp; Login
           </button>
@@ -326,34 +515,53 @@ export function AuthScreen({ view, setView, onLogin, onCreated, toast }) {
 
       {view === "login" && (
         <div className="login-card">
+          <SchoolPicker />
           <div className="login-card-title">
-            {lastSchool?.name || "School Manager"}
+            {selectedSchool?.name || "School Manager"}
           </div>
           <div className="login-card-sub">
             Enter your credentials to continue
           </div>
-          <Input
-            label="Username"
-            value={login.username}
-            onChange={(v) => setLogin({ ...login, username: v })}
-            placeholder="Username"
-          />
-          <Input
-            label="Password"
-            type="password"
-            value={login.password}
-            onChange={(v) => setLogin({ ...login, password: v })}
-            placeholder="Password"
-          />
-          <button className="btn btn-primary" onClick={doLogin}>
-            Login
+          {loginError && <ErrorMsg msg={loginError} />}
+          <div className="form-group">
+            <label>Username</label>
+            <input
+              className={`form-control${loginError ? " input-error" : ""}`}
+              type="text"
+              value={login.username}
+              onChange={(e) => { setLogin({ ...login, username: e.target.value }); setLoginError(""); }}
+              onKeyDown={handleLoginKeyDown}
+              placeholder="Username"
+              autoComplete="username"
+            />
+          </div>
+          <div className="form-group">
+            <label>Password</label>
+            <input
+              className={`form-control${loginError ? " input-error" : ""}`}
+              type="password"
+              value={login.password}
+              onChange={(e) => { setLogin({ ...login, password: e.target.value }); setLoginError(""); }}
+              onKeyDown={handleLoginKeyDown}
+              placeholder="Password"
+              autoComplete="current-password"
+            />
+          </div>
+          <button className="btn btn-primary" onClick={doLogin} disabled={loginLoading}>
+            {loginLoading ? "Logging in…" : "Login"}
           </button>
-          <div className="text-center mt-12">
+          <div className="text-center mt-12" style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
             <button
               className="btn btn-ghost btn-sm"
               onClick={() => setView("forgot")}
             >
               Forgot Password?
+            </button>
+            <button
+              className="btn btn-ghost btn-sm"
+              onClick={() => setView("setup")}
+            >
+              + New School
             </button>
           </div>
         </div>
@@ -363,32 +571,60 @@ export function AuthScreen({ view, setView, onLogin, onCreated, toast }) {
         <div className="login-card">
           <div className="login-card-title">Reset Password</div>
           <div className="login-card-sub">Answer your security question</div>
-          <div className="card card-flat mb-8">
-            <div className="text-xs text-muted mb-8">SECURITY QUESTION</div>
-            <div className="font-bold text-sm">
-              {lastSchool?.securityQuestion || "No question set"}
-            </div>
-          </div>
-          <Input
-            label="Your Answer"
-            value={forgot.answer}
-            onChange={(v) => setForgot({ ...forgot, answer: v })}
-          />
-          <Input
-            label="New Password"
-            type="password"
-            value={forgot.password}
-            onChange={(v) => setForgot({ ...forgot, password: v })}
-          />
-          <Input
-            label="Confirm Password"
-            type="password"
-            value={forgot.confirm}
-            onChange={(v) => setForgot({ ...forgot, confirm: v })}
-          />
-          <button className="btn btn-primary" onClick={resetPassword}>
-            Reset Password
-          </button>
+          <SchoolPicker />
+          {forgotErrors.general && <ErrorMsg msg={forgotErrors.general} />}
+          {forgotSuccess && <SuccessMsg msg={forgotSuccess} />}
+          {!selectedSchool && (
+            <ErrorMsg msg="No school account found. Please create one first." />
+          )}
+          {selectedSchool && (
+            <>
+              <div className="card card-flat mb-8">
+                <div className="text-xs text-muted mb-8">
+                  SECURITY QUESTION{schools.length > 1 ? ` · ${selectedSchool.name.toUpperCase()}` : ""}
+                </div>
+                <div className="font-bold text-sm">
+                  {selectedSchool.securityQuestion || "No question set"}
+                </div>
+              </div>
+              <div className="form-group">
+                <label>Your Answer</label>
+                <input
+                  className={`form-control${forgotErrors.answer ? " input-error" : ""}`}
+                  type="text"
+                  value={forgot.answer}
+                  onChange={(e) => { setForgot({ ...forgot, answer: e.target.value }); setForgotErrors((p) => ({ ...p, answer: "" })); }}
+                  placeholder="Your security answer"
+                />
+                <ErrorMsg msg={forgotErrors.answer} />
+              </div>
+              <div className="form-group">
+                <label>New Password</label>
+                <input
+                  className={`form-control${forgotErrors.password ? " input-error" : ""}`}
+                  type="password"
+                  value={forgot.password}
+                  onChange={(e) => { setForgot({ ...forgot, password: e.target.value }); setForgotErrors((p) => ({ ...p, password: "" })); }}
+                  placeholder="Min 4 characters"
+                />
+                <ErrorMsg msg={forgotErrors.password} />
+              </div>
+              <div className="form-group">
+                <label>Confirm Password</label>
+                <input
+                  className={`form-control${forgotErrors.confirm ? " input-error" : ""}`}
+                  type="password"
+                  value={forgot.confirm}
+                  onChange={(e) => { setForgot({ ...forgot, confirm: e.target.value }); setForgotErrors((p) => ({ ...p, confirm: "" })); }}
+                  placeholder="Repeat new password"
+                />
+                <ErrorMsg msg={forgotErrors.confirm} />
+              </div>
+              <button className="btn btn-primary" onClick={resetPassword} disabled={!!forgotSuccess}>
+                Reset Password
+              </button>
+            </>
+          )}
           <button
             className="btn btn-ghost mt-12"
             onClick={() => setView("login")}

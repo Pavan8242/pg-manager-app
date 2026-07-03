@@ -18,7 +18,7 @@ export function ActivationPage({ onSuccess, reason }) {
   const isRenewal = reason === "expired";
   const subtitle  = isRenewal
     ? "Your license has expired. Enter your new key to continue."
-    : "Your 15-day free trial has ended. Enter a license key to continue.";
+    : "Your 15-day free trial has ended. Enter your license key to continue.";
 
   // Format input as XXXX-XXXX-XXXX-XXXX automatically
   function handleKeyInput(val) {

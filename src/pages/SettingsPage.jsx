@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { DB } from "../db.js";
+import { DB, hashPassword } from "../db.js";
 import { readImage } from "../utils.js";
 import { Section, Input, ImageUpload } from "../components/UI.jsx";
 import { haptic } from "../utils/haptics.js";
@@ -37,19 +37,22 @@ export function SettingsPage({
     }
   }
 
-  function changePassword() {
+  async function changePassword() {
     if (!pass.old || !pass.next || !pass.confirm) return toast("Fill all fields");
-    if (pass.old !== school.password)             return toast("Current password is wrong");
     if (pass.next !== pass.confirm)               return toast("New passwords do not match");
     if (pass.next.length < 4)                     return toast("Password must be at least 4 characters");
-    updateSchool({ password: pass.next });
+    const hashedOld = await hashPassword(pass.old);
+    if (hashedOld !== school.password)            return toast("Current password is wrong");
+    const hashedNew = await hashPassword(pass.next);
+    updateSchool({ password: hashedNew });
     setPass({ old: "", next: "", confirm: "" });
     toast("Password updated");
     haptic("light");
   }
 
-  function deleteAll() {
-    if (deletePass !== school.password) return toast("Password is incorrect");
+  async function deleteAll() {
+    const hashedInput = await hashPassword(deletePass);
+    if (hashedInput !== school.password) return toast("Password is incorrect");
     DB.deleteSchool(school.id);
     toast("All data deleted");
     logout(true);

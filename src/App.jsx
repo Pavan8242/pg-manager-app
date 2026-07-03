@@ -64,10 +64,15 @@ export function App() {
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(""), 2000);
   };
-  const askConfirm = (title, message, onConfirm) =>
-    setConfirm({ title, message, onConfirm });
+  const askConfirm = (title, message, onConfirm, confirmLabel = "Delete") =>
+    setConfirm({ title, message, onConfirm, confirmLabel });
 
   // ── Auto-login on launch ───────────────────────────────────────────
+  useEffect(() => {
+    // Migrate any pre-hash plaintext passwords on first run (async, non-blocking)
+    DB.migratePasswords();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (licenseStatus !== "ok") return;
     const id = localStorage.getItem("lastSchoolId");
@@ -261,14 +266,16 @@ export function App() {
   function logout(force = false) {
     if (!force) {
       askConfirm("Logout", "Are you sure you want to logout?", () => {
+        localStorage.removeItem("lastSchoolId");
         DB.setSchool(null);
         setSchool(null);
         setActiveSessionState(null);
         setAuthView("start");
         setSheet(null);
-      });
+      }, "Logout");
       return;
     }
+    localStorage.removeItem("lastSchoolId");
     DB.setSchool(null);
     setSchool(null);
     setActiveSessionState(null);
@@ -386,6 +393,7 @@ export function App() {
         <ConfirmDialog
           title={confirm.title}
           message={confirm.message}
+          confirmLabel={confirm.confirmLabel}
           onConfirm={() => {
             confirm.onConfirm();
             setConfirm(null);

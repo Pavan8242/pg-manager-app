@@ -247,8 +247,8 @@ async function signInWithCustomTab() {
  * On web: uses the GIS implicit grant popup.
  */
 export async function signInWithGoogle() {
-  if (!GOOGLE_CLIENT_ID || GOOGLE_CLIENT_ID.includes("YOUR_")) {
-    throw new Error("Google Client ID not configured in constants.js");
+  if (!GOOGLE_CLIENT_ID || !GOOGLE_CLIENT_ID.trim() || GOOGLE_CLIENT_ID.includes("YOUR_")) {
+    throw new Error("Google Drive is not configured. Set VITE_GOOGLE_CLIENT_ID in your .env file.");
   }
 
   const isConnected = await checkNetworkConnectivity();

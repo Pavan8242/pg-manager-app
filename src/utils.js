@@ -540,8 +540,9 @@ export function printPage({ schoolName, schoolLogo, title, subtitle, bodyHtml, f
   const logoHtml = schoolLogo
     ? `<img src="${escapeHtml(schoolLogo)}" style="height:52px;width:52px;object-fit:cover;border-radius:8px;margin-right:10px;vertical-align:middle;flex-shrink:0;" />`
     : "";
-  const now = new Date().toLocaleDateString("en-IN", {
+  const now = new Date().toLocaleString("en-IN", {
     day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit", minute: "2-digit", hour12: true,
   });
 
   // Build a safe file name from the title + date if none provided

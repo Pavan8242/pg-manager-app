@@ -31,7 +31,7 @@ export function PrereqBanner({ message, action, onAction }) {
   );
 }
 
-export function ConfirmDialog({ title, message, onConfirm, onCancel }) {
+export function ConfirmDialog({ title, message, onConfirm, onCancel, confirmLabel = "Delete" }) {
   return (
     <div className="confirm-overlay">
       <div className="confirm-box">
@@ -42,7 +42,7 @@ export function ConfirmDialog({ title, message, onConfirm, onCancel }) {
             Cancel
           </button>
           <button className="btn btn-danger btn-sm" onClick={() => { haptic("medium"); onConfirm(); }}>
-            Delete
+            {confirmLabel}
           </button>
         </div>
       </div>

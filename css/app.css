@@ -144,6 +144,120 @@ a {
   margin-bottom: 20px;
 }
 
+/* ── SCHOOL PICKER (multi-school login) ── */
+.school-picker {
+  margin-bottom: 16px;
+}
+.school-picker-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+.school-picker-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+.school-picker-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--border);
+  background: var(--bg);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  width: 100%;
+}
+.school-picker-item:hover {
+  border-color: var(--primary);
+  background: rgba(21, 101, 192, 0.04);
+}
+.school-picker-item.active {
+  border-color: var(--primary);
+  background: rgba(21, 101, 192, 0.07);
+}
+.school-picker-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.school-picker-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.school-picker-name {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── AUTH VALIDATION MESSAGES ── */
+.auth-error-msg {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #fff5f5;
+  border: 1.5px solid #fca5a5;
+  color: #b91c1c;
+  border-radius: var(--radius-sm);
+  padding: 10px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 12px;
+  animation: slideUp 0.18s ease;
+}
+.auth-error-msg svg {
+  flex-shrink: 0;
+  color: #ef4444;
+}
+.auth-success-msg {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #f0fdf4;
+  border: 1.5px solid #86efac;
+  color: #15803d;
+  border-radius: var(--radius-sm);
+  padding: 10px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 12px;
+  animation: slideUp 0.18s ease;
+}
+.auth-success-msg svg {
+  flex-shrink: 0;
+  color: #22c55e;
+}
+/* Inline field-level error (sits below an input) */
+.form-group .auth-error-msg {
+  margin-top: 5px;
+  margin-bottom: 0;
+  padding: 6px 10px;
+  font-size: 12px;
+}
+
 /* ── TOPBAR ── */
 .topbar {
   position: fixed;
@@ -528,6 +642,14 @@ a {
 }
 .form-control::placeholder {
   color: var(--text-3);
+}
+.form-control.input-error {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1);
+}
+.form-control.input-error:focus {
+  border-color: #ef4444;
+  box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.15);
 }
 textarea.form-control {
   resize: vertical;

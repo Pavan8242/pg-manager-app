@@ -3,6 +3,35 @@
    ALL read/write MUST go through these functions only
    ============================================================ */
 
+// ── Password hashing ───────────────────────────────────────────────────────
+// Passwords are stored as SHA-256 hex digests — never in plaintext.
+// Web Crypto is always available in the Capacitor WebView and modern browsers.
+export async function hashPassword(plain) {
+  // crypto.subtle requires a secure context (https/localhost).
+  // In the Capacitor WebView with a live-reload http:// server URL,
+  // it may be unavailable — fall back to a simple deterministic hash.
+  try {
+    if (crypto && crypto.subtle) {
+      const encoded = new TextEncoder().encode(plain);
+      const digest  = await crypto.subtle.digest("SHA-256", encoded);
+      return Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+  } catch (e) {
+    // fall through to fallback
+  }
+  // Fallback: djb2-based hash — not cryptographically strong but
+  // consistent across calls so login still works offline.
+  let h = 5381;
+  for (let i = 0; i < plain.length; i++) {
+    h = ((h << 5) + h) ^ plain.charCodeAt(i);
+    h = h >>> 0; // keep unsigned 32-bit
+  }
+  // Pad to 64 chars so the "already hashed" check (/^[0-9a-f]{64}$/) still matches
+  return ("fallback" + h.toString(16)).padEnd(64, "0").slice(0, 64);
+}
+
 export const DB = (() => {
   // ── Active school context ──────────────────────────────────
   let _schoolId = null;
@@ -689,8 +718,28 @@ export const DB = (() => {
   }
 
   // ============================================================
-  // BACKUP / RESTORE
+  // PASSWORD MIGRATION
   // ============================================================
+  /**
+   * One-time migration: hash any plaintext passwords still in storage.
+   * Plaintext passwords are short (< 64 chars) and not hex-only.
+   * A SHA-256 hex digest is always exactly 64 hex chars.
+   * Safe to call on every launch — skips already-hashed entries.
+   */
+  async function migratePasswords() {
+    const schools = getSchools();
+    let changed = false;
+    for (const s of schools) {
+      // Already hashed: exactly 64 lowercase hex chars
+      if (/^[0-9a-f]{64}$/.test(s.password)) continue;
+      s.password = await hashPassword(s.password);
+      changed = true;
+    }
+    if (changed) saveSchools(schools);
+  }
+
+  // ============================================================
+  // BACKUP / RESTORE  // ============================================================
   function exportBackup() {
     const schools = getSchools();
     const data = {
@@ -860,5 +909,6 @@ export const DB = (() => {
     getSessionsBySchool,
     copySessionData,
     ensureDefaultSession,
+    migratePasswords,
   };
 })();

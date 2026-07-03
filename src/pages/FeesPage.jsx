@@ -976,7 +976,6 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
           }
           return [...fees].reverse().map((fee) => {
             const bal = balanceMap[fee.id];
-            const isFullyPaid = bal <= 0;
             return (
               <div key={fee.id} className="card" style={{ marginBottom: 8 }}>
                 <div className="flex-between mb-8">
@@ -988,9 +987,14 @@ function StudentFeeDetail({ student, classId, onClose, onCollect, askConfirm, re
                       {fee.paymentMode && ` · ${fee.paymentMode}`}
                     </div>
                   </div>
-                  <span className={`badge ${isFullyPaid ? "badge-green" : "badge-orange"}`}>
-                    {money(fee.paidAmount)}
-                  </span>
+                  <div style={{ textAlign: "right" }}>
+                    <div className="text-xs text-muted">
+                      Total: <span style={{ fontWeight: 600, color: "var(--text)" }}>{money(fee.totalAmount)}</span>
+                    </div>
+                    <div className="text-xs" style={{ marginTop: 2 }}>
+                      Paid: <span style={{ fontWeight: 700, color: "var(--success)" }}>{money(fee.paidAmount)}</span>
+                    </div>
+                  </div>
                 </div>
                 <div className="flex-between">
                   <span className="text-xs text-muted">
