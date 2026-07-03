@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { DB, hashPassword } from "../db.js";
+import { DB, hashPassword, verifyPassword } from "../db.js";
 import { readImage } from "../utils.js";
 import { haptic } from "../utils/haptics.js";
 import { Input, Field, Select, ImageUpload } from "./UI.jsx";
@@ -294,28 +294,34 @@ export function AuthScreen({ view, setView, onLogin, onCreated, toast }) {
     setLoginLoading(true);
     try {
       const username = login.username.trim().toLowerCase();
-      const hashedPassword = await hashPassword(login.password);
-      // Only match against the selected school
-      const s = schools.find(
-        (x) =>
-          x.id === selectedSchool?.id &&
-          x.username.toLowerCase() === username &&
-          x.password === hashedPassword,
+
+      // Find school by username match first
+      const candidate = schools.find(
+        (x) => x.id === selectedSchool?.id && x.username.toLowerCase() === username
       );
-      if (!s) {
-        const usernameMatch = schools.find(
-          (x) => x.id === selectedSchool?.id && x.username.toLowerCase() === username
-        );
-        setLoginError(
-          usernameMatch
-            ? "Incorrect password. Please try again."
-            : `Username not found for ${selectedSchool?.name || "this school"}.`
-        );
+
+      if (!candidate) {
+        setLoginError(`Username not found for ${selectedSchool?.name || "this school"}.`);
         haptic("light");
         return;
       }
+
+      // Verify password — handles SHA-256, fallback (fb:...) and legacy hashes
+      const { match, rehash } = await verifyPassword(login.password, candidate.password);
+
+      if (!match) {
+        setLoginError("Incorrect password. Please try again.");
+        haptic("light");
+        return;
+      }
+
+      // Upgrade fallback hash to SHA-256 silently if possible
+      if (rehash) {
+        DB.updateSchool(candidate.id, { password: rehash });
+      }
+
       haptic("light");
-      onLogin(s);
+      onLogin(candidate);
     } catch (err) {
       setLoginError("Something went wrong. Please try again.");
     } finally {

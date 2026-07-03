@@ -23,13 +23,65 @@ export async function hashPassword(plain) {
   }
   // Fallback: djb2-based hash — not cryptographically strong but
   // consistent across calls so login still works offline.
+  // Prefix "fb:" so we can detect fallback hashes and re-hash them when
+  // crypto.subtle becomes available (e.g. after restoring a backup).
   let h = 5381;
   for (let i = 0; i < plain.length; i++) {
     h = ((h << 5) + h) ^ plain.charCodeAt(i);
     h = h >>> 0; // keep unsigned 32-bit
   }
-  // Pad to 64 chars so the "already hashed" check (/^[0-9a-f]{64}$/) still matches
-  return ("fallback" + h.toString(16)).padEnd(64, "0").slice(0, 64);
+  return "fb:" + h.toString(16);
+}
+
+/**
+ * Returns true if the stored hash was produced by the fallback (djb2) path.
+ * Fallback hashes start with "fb:" — they are NOT valid SHA-256 hex digests.
+ */
+function isFallbackHash(hash) {
+  return typeof hash === "string" && hash.startsWith("fb:");
+}
+
+/**
+ * Compare a plaintext password against a stored hash.
+ * Handles both SHA-256 hex hashes and legacy fallback hashes transparently.
+ * Returns { match: boolean, rehash: string|null }
+ *   - match:  true if the password is correct
+ *   - rehash: new SHA-256 hash to upgrade the stored value, or null if no upgrade needed
+ */
+export async function verifyPassword(plain, storedHash) {
+  // Attempt SHA-256 comparison first (the normal path)
+  let sha256Hash = null;
+  try {
+    if (crypto && crypto.subtle) {
+      const encoded = new TextEncoder().encode(plain);
+      const digest  = await crypto.subtle.digest("SHA-256", encoded);
+      sha256Hash = Array.from(new Uint8Array(digest))
+        .map((b) => b.toString(16).padStart(2, "0"))
+        .join("");
+    }
+  } catch (e) {
+    // crypto.subtle unavailable
+  }
+
+  if (sha256Hash && storedHash === sha256Hash) {
+    return { match: true, rehash: null };
+  }
+
+  // If stored hash is a fallback hash, compare using fallback path too
+  if (isFallbackHash(storedHash)) {
+    const fallbackHash = await hashPassword(plain); // will produce "fb:..." again if crypto unavailable
+    if (fallbackHash === storedHash) {
+      // Password is correct — upgrade to SHA-256 if we can
+      return { match: true, rehash: sha256Hash };
+    }
+  }
+
+  // Legacy: stored hash is 64 hex chars but from old fallback padded format
+  if (/^[0-9a-f]{64}$/.test(storedHash) && storedHash.startsWith("666616")) {
+    // Can't reverse — treat as no match, user must use Forgot Password
+  }
+
+  return { match: false, rehash: null };
 }
 
 export const DB = (() => {
@@ -730,8 +782,13 @@ export const DB = (() => {
     const schools = getSchools();
     let changed = false;
     for (const s of schools) {
-      // Already hashed: exactly 64 lowercase hex chars
+      // Already a proper SHA-256 hash: exactly 64 lowercase hex chars — skip
       if (/^[0-9a-f]{64}$/.test(s.password)) continue;
+      // Fallback hash (fb:...) or plaintext — re-hash with SHA-256 if available.
+      // For fallback hashes we cannot recover the plaintext, so we leave them
+      // as-is; verifyPassword() handles them transparently.
+      if (isFallbackHash(s.password)) continue;
+      // Plaintext password — hash it now
       s.password = await hashPassword(s.password);
       changed = true;
     }
