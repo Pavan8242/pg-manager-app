@@ -108,7 +108,16 @@ function getGreeting() {
   return "Good evening";
 }
 
+function toTitleCase(str) {
+  if (!str) return "";
+  return str
+    .split(/[\s_]+/)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+}
+
 export function SideDrawer({ page, setPage, close, logout, school, licenseStatus }) {
+  const displayName = school.adminName?.trim() || toTitleCase(school.username);
   return (
     <>
       <div className="drawer-backdrop active" onClick={() => { haptic("light"); close(); }} />
@@ -116,7 +125,7 @@ export function SideDrawer({ page, setPage, close, logout, school, licenseStatus
         <div className="drawer-header">
           <div style={{ flex: 1, minWidth: 0 }}>
             <div className="drawer-greeting">{getGreeting()} 👋</div>
-            <div className="drawer-school-name">{school.username}</div>
+            <div className="drawer-school-name">{displayName}</div>
           </div>
           <button className="drawer-close-btn" onClick={() => { haptic("light"); close(); }}>
             <CloseIcon color="#fff" />

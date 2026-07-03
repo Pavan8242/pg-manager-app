@@ -157,7 +157,8 @@ export function BackupCard({ toast, logout, askConfirm }) {
           setRestoringDrive(false);
           setDriveFiles(null);
         }
-      }
+      },
+      "Restore"
     );
   }
 
@@ -221,6 +222,7 @@ export function BackupCard({ toast, logout, askConfirm }) {
         reader.onerror = () => { toast("Could not read file"); setImporting(false); };
         reader.readAsText(file);
       },
+      "Restore"
     );
   }
 

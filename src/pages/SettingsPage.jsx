@@ -17,6 +17,7 @@ export function SettingsPage({
   licenseStatus, onLicenseActivated, askConfirm,
 }) {
   const [name,       setName]       = useState(school.name);
+  const [adminName,  setAdminName]  = useState(school.adminName || "");
   const [logo,       setLogo]       = useState(school.logo || "");
   const [pass,       setPass]       = useState({ old: "", next: "", confirm: "" });
   const [deletePass, setDeletePass] = useState("");
@@ -29,7 +30,7 @@ export function SettingsPage({
   function saveProfile() {
     if (name.trim().length < 3) return toast("Enter a valid school name");
     try {
-      updateSchool({ name: name.trim(), logo });
+      updateSchool({ name: name.trim(), logo, adminName: adminName.trim() });
       toast("School profile updated");
       haptic("light");
     } catch (e) {
@@ -83,6 +84,7 @@ export function SettingsPage({
         <div className="text-xs text-muted mb-8">SCHOOL PROFILE</div>
         <ImageUpload image={logo} label="Logo" onChange={onLogo} />
         <Input label="School Name" value={name} onChange={setName} />
+        <Input label="Admin Name" value={adminName} onChange={setAdminName} placeholder={school.username} />
         <div className="text-sm text-muted mt-8">
           Username: <b>{school.username}</b>
         </div>
