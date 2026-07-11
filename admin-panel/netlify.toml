@@ -1,0 +1,10 @@
+# Netlify config — drop this folder into Netlify to deploy
+[build]
+  publish = "."
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"
+    Content-Security-Policy = "default-src 'self' 'unsafe-inline' 'unsafe-eval' https://*.workers.dev https://wa.me;"
