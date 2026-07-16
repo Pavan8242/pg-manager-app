@@ -2434,6 +2434,7 @@ textarea.form-control {
   font-weight: 600;
   font-family: monospace;
   text-transform: uppercase;
+  transition: border-color 0.2s, box-shadow 0.2s;
 }
 
 .activation-key-input::placeholder {
@@ -2448,11 +2449,93 @@ textarea.form-control {
   box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.1) !important;
 }
 
+.input-success {
+  border-color: #2e7d32 !important;
+  box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.12) !important;
+}
+
+/* Wrapper for input + tick icon */
+.activation-input-wrap {
+  position: relative;
+}
+
+.activation-input-tick {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #2e7d32;
+  font-size: 18px;
+  font-weight: 700;
+  pointer-events: none;
+}
+
+/* Progress dots — 4 segments */
+.activation-progress {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.activation-dot {
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background 0.2s;
+}
+
+.activation-dot.partial {
+  background: linear-gradient(to right, var(--primary) 50%, var(--border) 50%);
+}
+
+.activation-dot.filled {
+  background: var(--primary);
+}
+
+/* Remaining chars hint */
+.activation-hint {
+  font-size: 12px;
+  color: var(--text-3);
+  margin-top: 6px;
+  text-align: center;
+}
+
 .activation-error {
   font-size: 13px;
   color: var(--danger);
   margin-top: 6px;
   text-align: left;
+}
+
+/* Full-width activate button */
+.activation-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+/* Inline spinner inside button */
+.activation-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(255, 255, 255, 0.4);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: activation-spin 0.7s linear infinite;
+  flex-shrink: 0;
+}
+
+@keyframes activation-spin {
+  to { transform: rotate(360deg); }
+}
+
+.activation-input-group {
+  width: 100%;
 }
 
 .activation-help {

@@ -332,6 +332,9 @@ select.filter-select {
       </div>
     </div>
     <div class="topbar-right">
+      <span id="refresh-indicator" style="font-size:11px; color:rgba(255,255,255,.6); display:none;">
+        ↻ Auto-refreshing
+      </span>
       <button class="btn btn-ghost btn-sm" style="color:#fff;border-color:rgba(255,255,255,.4);"
         onclick="doLogout()">Sign Out</button>
     </div>
@@ -630,7 +633,12 @@ select.filter-select {
         <div class="form-group">
           <label class="form-label">CUSTOM KEY (optional — leave blank to auto-generate)</label>
           <input type="text" class="form-control" id="c-key"
-            placeholder="e.g. SM-ABCD-EFGH-1234 (auto-generated if empty)" style="text-transform:uppercase;" />
+            placeholder="XXXX-XXXX-XXXX-XXXX  (auto-generated if empty)"
+            maxlength="19"
+            style="text-transform:uppercase; font-family:monospace; letter-spacing:1px;"
+            oninput="formatCustomKey(this)"
+          />
+          <span id="c-key-hint" style="font-size:11px; color:var(--text-3); margin-top:3px; display:none;"></span>
         </div>
       </div>
       <div class="form-row">
@@ -727,6 +735,7 @@ async function doLogin() {
     document.getElementById("topbar-url").textContent = url;
 
     await loadAll();
+    startAutoRefresh();
   } catch (e) {
     errEl.textContent = e.message || "Connection failed. Check URL and secret.";
   } finally {
@@ -740,6 +749,7 @@ function doLogout() {
   localStorage.removeItem("sm_admin_secret");
   WORKER_URL = ""; ADMIN_TOKEN = "";
   licenses = []; devices = [];
+  stopAutoRefresh();
   document.getElementById("app").style.display = "none";
   document.getElementById("login-screen").style.display = "flex";
   document.getElementById("login-secret").value = "";
@@ -777,6 +787,11 @@ async function apiFetch(baseUrl, path, method = "GET", body = null, secret = nul
 
 // ── Load All Data ──────────────────────────────────────────────────────────
 async function loadAll() {
+  const indicator = document.getElementById("refresh-indicator");
+  if (indicator) {
+    indicator.style.display = "inline";
+    setTimeout(() => { indicator.style.display = "none"; }, 1200);
+  }
   await Promise.all([loadLicenses(), loadDevices()]);
   renderDashboard();
 }
@@ -969,6 +984,16 @@ async function createLicense() {
   if (!schoolName) { showToast("School name is required", "error"); return; }
   if (plan === "custom" && (!durationDays || durationDays < 1)) {
     showToast("Enter a valid duration for custom plan", "error"); return;
+  }
+
+  // Validate custom key if provided: must be exactly 16 alphanumeric chars
+  if (licenseKey) {
+    const rawKey = licenseKey.replace(/[^A-Za-z0-9]/g, "");
+    if (rawKey.length !== 16) {
+      showToast("Custom key must be exactly 16 characters (e.g. XXXX-XXXX-XXXX-XXXX)", "error");
+      document.getElementById("c-key").focus();
+      return;
+    }
   }
 
   btn.innerHTML = '<span class="spinner"></span>';
@@ -1235,6 +1260,45 @@ function switchTab(id, btn) {
   document.querySelectorAll(".tab-nav-btn").forEach(b => b.classList.remove("active"));
   document.getElementById("tab-" + id).classList.add("active");
   if (btn) btn.classList.add("active");
+}
+
+// ── Auto-refresh ───────────────────────────────────────────────────────────
+let autoRefreshTimer = null;
+const AUTO_REFRESH_MS = 30_000; // 30 seconds
+
+function startAutoRefresh() {
+  stopAutoRefresh();
+  autoRefreshTimer = setInterval(async () => {
+    await loadAll();
+  }, AUTO_REFRESH_MS);
+}
+
+function stopAutoRefresh() {
+  if (autoRefreshTimer) { clearInterval(autoRefreshTimer); autoRefreshTimer = null; }
+}
+
+// ── Custom key formatter ───────────────────────────────────────────────────
+function formatCustomKey(input) {
+  const raw   = input.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 16);
+  const parts = raw.match(/.{1,4}/g) || [];
+  input.value = parts.join("-");
+
+  const hint = document.getElementById("c-key-hint");
+  const remaining = 16 - raw.length;
+  if (raw.length === 0) {
+    hint.style.display = "none";
+    input.style.borderColor = "";
+  } else if (raw.length < 16) {
+    hint.textContent    = `${remaining} character${remaining === 1 ? "" : "s"} remaining (or leave blank to auto-generate)`;
+    hint.style.display  = "block";
+    hint.style.color    = "var(--text-3)";
+    input.style.borderColor = "";
+  } else {
+    hint.textContent    = "✓ Valid key format";
+    hint.style.display  = "block";
+    hint.style.color    = "var(--success)";
+    input.style.borderColor = "var(--success)";
+  }
 }
 
 // ── Confirm Dialog ─────────────────────────────────────────────────────────

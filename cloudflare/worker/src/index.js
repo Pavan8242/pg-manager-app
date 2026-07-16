@@ -607,10 +607,10 @@ function deriveStatus(record) {
 }
 
 function generateLicenseKey(schoolName) {
-  // Format: SM-XXXX-XXXX-XXXX (SM prefix + random alphanumeric)
+  // Format: XXXX-XXXX-XXXX-XXXX (16 alphanumeric chars, 4 groups of 4)
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // no 0/O/I/1 confusion
   const seg   = (n) => Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
-  return `SM-${seg(4)}-${seg(4)}-${seg(4)}`;
+  return `${seg(4)}-${seg(4)}-${seg(4)}-${seg(4)}`;
 }
 
 function b64url(str) {
