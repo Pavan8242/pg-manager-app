@@ -47,7 +47,7 @@ export function DrawerIcon({ name, size = 20 }) {
   }
 }
 
-function PlanCard({ licenseStatus }) {
+function PlanCard({ licenseStatus, onGetLicense }) {
   if (!licenseStatus) return null;
 
   const { status, daysLeft, payload } = licenseStatus;
@@ -75,13 +75,12 @@ function PlanCard({ licenseStatus }) {
   }
 
   const isUrgent = status === "trial_expiring" || status === "expiring";
-  const waMsg    = status === "trial" || status === "trial_expiring"
-    ? "Hi, I'd like to purchase a license for School Manager app."
-    : `Hi, I'd like to renew my School Manager license (${planLabel}).`;
-  const waHref   = `https://wa.me/917981673320?text=${encodeURIComponent(waMsg)}`;
 
   return (
-    <a href={waHref} target="_blank" rel="noreferrer" style={{ display: "block", textDecoration: "none" }}>
+    <button
+      onClick={onGetLicense}
+      style={{ display: "block", width: "100%", textAlign: "left", background: "none", border: "none", padding: 0, cursor: "pointer" }}
+    >
       <div className={`drawer-plan-card${isUrgent ? " urgent" : ""}`}>
         <div className="drawer-plan-top">
           <span className="drawer-plan-label">{planLabel}</span>
@@ -94,10 +93,10 @@ function PlanCard({ licenseStatus }) {
           />
         </div>
         {isUrgent && (
-          <div className="drawer-plan-urgent">⚠️ Tap to contact us on WhatsApp</div>
+          <div className="drawer-plan-urgent">⚠️ Tap to view plans</div>
         )}
       </div>
-    </a>
+    </button>
   );
 }
 
@@ -116,7 +115,7 @@ function toTitleCase(str) {
     .join(" ");
 }
 
-export function SideDrawer({ page, setPage, close, logout, school, licenseStatus }) {
+export function SideDrawer({ page, setPage, close, logout, school, licenseStatus, openSubscription }) {
   const displayName = school.adminName?.trim() || toTitleCase(school.username);
   return (
     <>
@@ -134,7 +133,7 @@ export function SideDrawer({ page, setPage, close, logout, school, licenseStatus
 
         {/* Plan progress card — right below the header */}
         <div style={{ padding: "12px 12px 0" }}>
-          <PlanCard licenseStatus={licenseStatus} />
+          <PlanCard licenseStatus={licenseStatus} onGetLicense={openSubscription} />
         </div>
 
         <div className="drawer-nav">

@@ -3,7 +3,7 @@ import { haptic } from "../../utils/haptics.js";
 import { activateLicense } from "../../utils/license.js";
 import { ACTIVATION_URL } from "../../constants.js";
 
-export function LicenseCard({ licenseStatus, onActivated, toast }) {
+export function LicenseCard({ licenseStatus, onActivated, toast, openSubscription }) {
   const [key,     setKey]     = useState("");
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState("");
@@ -121,8 +121,14 @@ export function LicenseCard({ licenseStatus, onActivated, toast }) {
             {loading ? "Activating…" : "Activate Key"}
           </button>
           <p className="activation-help" style={{ marginTop: 10, marginBottom: 0, fontSize: 12 }}>
-            Need a key? Contact us on{" "}
-            <a href={`https://wa.me/917981673320?text=${encodeURIComponent("Hi, I'd like to purchase a license for School Manager app.")}`} target="_blank" rel="noreferrer">WhatsApp</a>
+            Need a key?{" "}
+            <button
+              className="btn-link"
+              onClick={() => openSubscription?.()}
+              style={{ color: "var(--primary)", textDecoration: "underline", background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: "inherit" }}
+            >
+              View plans &amp; pricing
+            </button>
           </p>
         </div>
       )}

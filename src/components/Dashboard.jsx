@@ -37,7 +37,7 @@ function waLink(text) {
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
 }
 
-export function Dashboard({ setPage, school, logo, licenseStatus }) {
+export function Dashboard({ setPage, school, logo, licenseStatus, openSubscription }) {
   const [items, setItems] = useState(getInitialItems);
   const [draggingId, setDraggingId] = useState(null);
   const [showHint, setShowHint] = useState(false);
@@ -266,47 +266,53 @@ export function Dashboard({ setPage, school, logo, licenseStatus }) {
       </div>
 
       {licenseStatus?.status === "trial" && bannerVisible && (
-        <a
+        <div
           className="license-banner license-banner-trial"
-          href={waLink("Hi, I'd like to buy a license for School Manager app.")}
-          target="_blank"
-          rel="noreferrer"
+          role="button"
+          tabIndex={0}
+          onClick={openSubscription}
+          onKeyDown={(e) => e.key === "Enter" && openSubscription?.()}
+          style={{ cursor: "pointer" }}
         >
           <span className="license-banner-icon">🎉</span>
           <span>
             Free trial — <strong>{licenseStatus.daysLeft} day{licenseStatus.daysLeft !== 1 ? "s" : ""} remaining</strong>.
             Tap to get a license key.
           </span>
-          <button className="license-banner-close" onClick={(e) => { e.preventDefault(); setBannerVisible(false); }} aria-label="Dismiss">✕</button>
-        </a>
+          <button className="license-banner-close" onClick={(e) => { e.stopPropagation(); setBannerVisible(false); }} aria-label="Dismiss">✕</button>
+        </div>
       )}
       {licenseStatus?.status === "trial_expiring" && bannerVisible && (
-        <a
+        <div
           className="license-banner license-banner-warn"
-          href={waLink(`Hi, my School Manager trial expires in ${licenseStatus.daysLeft} days. I'd like to purchase a license.`)}
-          target="_blank"
-          rel="noreferrer"
+          role="button"
+          tabIndex={0}
+          onClick={openSubscription}
+          onKeyDown={(e) => e.key === "Enter" && openSubscription?.()}
+          style={{ cursor: "pointer" }}
         >
           <span className="license-banner-icon">⚠️</span>
           <span>
             Trial expires in <strong>{licenseStatus.daysLeft} day{licenseStatus.daysLeft !== 1 ? "s" : ""}</strong>.
-            Tap to contact us.
+            Tap to view plans.
           </span>
-        </a>
+        </div>
       )}
       {licenseStatus?.status === "expiring" && bannerVisible && (
-        <a
+        <div
           className="license-banner license-banner-warn"
-          href={waLink(`Hi, my School Manager license expires in ${licenseStatus.daysLeft} days. I'd like to renew.`)}
-          target="_blank"
-          rel="noreferrer"
+          role="button"
+          tabIndex={0}
+          onClick={openSubscription}
+          onKeyDown={(e) => e.key === "Enter" && openSubscription?.()}
+          style={{ cursor: "pointer" }}
         >
           <span className="license-banner-icon">⚠️</span>
           <span>
             License expires in <strong>{licenseStatus.daysLeft} day{licenseStatus.daysLeft !== 1 ? "s" : ""}</strong>.
             Tap to renew.
           </span>
-        </a>
+        </div>
       )}
 
       <div className="section-header">

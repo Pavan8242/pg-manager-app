@@ -2974,3 +2974,349 @@ textarea.form-control {
   padding: 20px 0 8px;
   animation: confirmSlideIn 0.22s ease forwards;
 }
+
+
+/* ============================================================
+   SUBSCRIPTION PAGE
+   ============================================================ */
+
+/* Full-screen overlay that sits on top of everything */
+.subs-screen {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  display: flex;
+  flex-direction: column;
+  z-index: 300;
+  animation: slideUp 0.28s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+/* ── Header bar ── */
+.subs-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: calc(14px + var(--safe-top)) 16px 14px;
+  background: var(--primary);
+  color: #fff;
+  flex-shrink: 0;
+}
+.subs-back-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s;
+  flex-shrink: 0;
+}
+.subs-back-btn:active {
+  background: rgba(255, 255, 255, 0.28);
+}
+.subs-header-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #fff;
+  text-align: center;
+  flex: 1;
+}
+
+/* ── Scrollable body ── */
+.subs-scroll {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 20px 16px calc(40px + var(--safe-bottom));
+}
+
+/* ── Hero area ── */
+.subs-top-logo {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 10px;
+}
+.subs-top-logo img {
+  width: 60px;
+  height: 60px;
+  border-radius: 16px;
+  box-shadow: var(--shadow);
+}
+.subs-tagline {
+  text-align: center;
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+  letter-spacing: -0.4px;
+  margin-bottom: 4px;
+}
+.subs-sub-tagline {
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-2);
+  margin-bottom: 22px;
+}
+
+/* ── Plan cards list ── */
+.subs-plans-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.subs-plan-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 14px;
+  border-radius: var(--radius);
+  border: 2px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.subs-plan-card:active {
+  transform: scale(0.985);
+}
+.subs-plan-card.selected {
+  border-color: var(--primary);
+  background: var(--primary-light);
+  box-shadow: 0 0 0 3px rgba(21, 101, 192, 0.1);
+}
+.subs-plan-card.best-value {
+  border-color: #2e7d32;
+}
+.subs-plan-card.best-value.selected {
+  border-color: #2e7d32;
+  background: var(--success-light);
+  box-shadow: 0 0 0 3px rgba(46, 125, 50, 0.12);
+}
+
+/* "Most Popular" badge */
+.subs-plan-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  background: #2e7d32;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 0 var(--radius) 0 var(--radius-sm);
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+}
+
+/* Left side: radio + info */
+.subs-plan-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+.subs-plan-radio {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: border-color 0.15s;
+}
+.subs-plan-card.selected .subs-plan-radio {
+  border-color: var(--primary);
+}
+.subs-plan-card.best-value.selected .subs-plan-radio {
+  border-color: var(--success);
+}
+.subs-radio-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: transparent;
+  transition: background 0.15s;
+}
+.subs-radio-dot.checked {
+  background: var(--primary);
+}
+.subs-plan-card.best-value.selected .subs-radio-dot.checked {
+  background: var(--success);
+}
+
+.subs-plan-info {
+  flex: 1;
+  min-width: 0;
+}
+.subs-plan-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 2px;
+}
+.subs-plan-desc {
+  font-size: 12px;
+  color: var(--text-2);
+}
+
+/* Right side: price */
+.subs-plan-price-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+.subs-plan-price {
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--text);
+  white-space: nowrap;
+}
+.subs-plan-period {
+  font-size: 11px;
+  color: var(--text-3);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* ── CTA button ── */
+.subs-proceed-btn {
+  margin-bottom: 14px;
+  font-size: 16px;
+  padding: 14px 18px;
+}
+
+/* ── Note text ── */
+.subs-note {
+  font-size: 12px;
+  color: var(--text-3);
+  text-align: center;
+  line-height: 1.5;
+  margin-top: 8px;
+}
+
+/* ── Selected plan pill (top of form step) ── */
+.subs-selected-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--primary-light);
+  border: 1.5px solid rgba(21, 101, 192, 0.2);
+  border-radius: var(--radius-sm);
+  padding: 10px 13px;
+  margin-bottom: 18px;
+}
+.subs-selected-pill-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  flex: 1;
+}
+.subs-selected-pill-price {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  white-space: nowrap;
+}
+.subs-selected-pill-change {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--primary);
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  flex-shrink: 0;
+}
+
+/* ── Form ── */
+.subs-form {
+  display: flex;
+  flex-direction: column;
+}
+.subs-form-group {
+  margin-bottom: 14px;
+}
+.subs-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-2);
+  margin-bottom: 5px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.subs-optional {
+  font-weight: 400;
+  text-transform: none;
+  font-size: 11px;
+  color: var(--text-3);
+}
+.subs-submit-btn {
+  margin-top: 4px;
+  margin-bottom: 4px;
+  font-size: 16px;
+  padding: 14px 18px;
+}
+
+/* ── Success screen ── */
+.subs-success-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px calc(40px + var(--safe-bottom));
+  flex: 1;
+  text-align: center;
+}
+.subs-success-icon {
+  font-size: 56px;
+  margin-bottom: 18px;
+}
+.subs-success-title {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text);
+  margin-bottom: 10px;
+  letter-spacing: -0.3px;
+}
+.subs-success-sub {
+  font-size: 14px;
+  color: var(--text-2);
+  line-height: 1.6;
+  margin-bottom: 14px;
+}
+.subs-success-plan {
+  font-size: 13px;
+  color: var(--text-2);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  margin-bottom: 24px;
+  width: 100%;
+  max-width: 320px;
+}
+.subs-done-btn {
+  width: 100%;
+  max-width: 320px;
+  font-size: 16px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+}

@@ -14,7 +14,7 @@ import { AboutCard }      from "../components/settings/AboutCard.jsx";
 export function SettingsPage({
   school, updateSchool, toast, logout,
   sessions = [], activeSessionId, onSwitchSession, schoolId, refresh,
-  licenseStatus, onLicenseActivated, askConfirm,
+  licenseStatus, onLicenseActivated, askConfirm, openSubscription,
 }) {
   const [name,       setName]       = useState(school.name);
   const [adminName,  setAdminName]  = useState(school.adminName || "");
@@ -67,6 +67,7 @@ export function SettingsPage({
         licenseStatus={licenseStatus}
         onActivated={onLicenseActivated}
         toast={toast}
+        openSubscription={openSubscription}
       />
 
       <SessionManager

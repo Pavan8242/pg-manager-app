@@ -9,6 +9,7 @@ import { registerFCMToken } from "./utils/fcm.js";
 
 import { AuthScreen, OnboardingWizard } from "./components/Auth.jsx";
 import { ActivationPage } from "./pages/ActivationPage.jsx";
+import { SubscriptionPage } from "./pages/SubscriptionPage.jsx";
 import { Topbar } from "./components/Topbar.jsx";
 import { SideDrawer } from "./components/SideDrawer.jsx";
 import { Dashboard } from "./components/Dashboard.jsx";
@@ -36,6 +37,7 @@ export function App() {
   const [confirm, setConfirm] = useState(null);
   const [activeSession, setActiveSessionState] = useState(null);
   const [onboardingSchool, setOnboardingSchool] = useState(null);
+  const [showSubscription, setShowSubscription] = useState(false);
 
   // Run license check synchronously so we never sit in "checking" state
   // Always call ensureInstallDate so the trial clock starts from first launch,
@@ -285,7 +287,7 @@ export function App() {
 
   // ── Gate: show activation screen if license invalid ──────────────────
   if (licenseStatus === "invalid") {
-    return <ActivationPage onSuccess={() => setLicenseStatus("ok")} reason={licenseReason} />;
+    return <ActivationPage onSuccess={() => setLicenseStatus("ok")} reason={licenseReason} onGetLicense={() => setShowSubscription(true)} />;
   }
 
   if (!school) {
@@ -315,6 +317,14 @@ export function App() {
 
   return (
     <div id="appScreen" className="screen active">
+      {/* Subscription page — full-screen overlay */}
+      {showSubscription && (
+        <SubscriptionPage
+          school={school}
+          licenseStatus={currentLicenseStatus}
+          onBack={() => setShowSubscription(false)}
+        />
+      )}
       <Topbar
         school={school}
         logo={stableLogo}
@@ -330,7 +340,7 @@ export function App() {
       <main className={`page-content${page === "fees" ? " page-content--fees" : ""}`}>
         {/* Dashboard stays mounted permanently — prevents logo re-decode corruption */}
         <div className={`page-slide${page === "dashboard" ? " page-active" : " page-hidden"}`}>
-          <Dashboard setPage={navigateTo} school={school} logo={stableLogo} licenseStatus={currentLicenseStatus} />
+          <Dashboard setPage={navigateTo} school={school} logo={stableLogo} licenseStatus={currentLicenseStatus} openSubscription={() => setShowSubscription(true)} />
         </div>
 
         {page !== "dashboard" && (
@@ -363,6 +373,7 @@ export function App() {
                 licenseStatus={currentLicenseStatus}
                 onLicenseActivated={refresh}
                 askConfirm={askConfirm}
+                openSubscription={() => setShowSubscription(true)}
               />
             )}
           </div>
@@ -379,6 +390,7 @@ export function App() {
           logout={logout}
           school={school}
           licenseStatus={currentLicenseStatus}
+          openSubscription={() => setShowSubscription(true)}
         />
       )}
       <SheetHost

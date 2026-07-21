@@ -14,7 +14,7 @@ const VALID_CHARS_PATTERN = /[^A-Za-z0-9]/g;
  *   - License has expired (reason = "expired")
  *   - Token is corrupt/missing (reason = "invalid")
  */
-export function ActivationPage({ onSuccess, reason }) {
+export function ActivationPage({ onSuccess, reason, onGetLicense }) {
   const [key, setKey]         = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError]     = useState("");
@@ -217,14 +217,20 @@ export function ActivationPage({ onSuccess, reason }) {
 
         {/* Help */}
         <p className="activation-help">
-          Need a license key? Contact us on{" "}
-          <a
-            href={`https://wa.me/917981673320?text=${encodeURIComponent("Hi, I'd like to purchase a license for School Manager app.")}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            WhatsApp
-          </a>
+          Need a license key?{" "}
+          {onGetLicense ? (
+            <button
+              className="btn-link"
+              onClick={onGetLicense}
+              style={{ color: "var(--primary)", textDecoration: "underline", background: "none", border: "none", padding: 0, cursor: "pointer", fontSize: "inherit" }}
+            >
+              View plans &amp; pricing
+            </button>
+          ) : (
+            <a href="mailto:schoolmanagersupport@gmail.com" style={{ color: "var(--primary)", textDecoration: "underline" }}>
+              Contact us
+            </a>
+          )}
         </p>
 
         <p className="activation-note">
