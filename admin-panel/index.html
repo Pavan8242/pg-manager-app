@@ -722,8 +722,15 @@ async function doLogin() {
   errEl.textContent = "";
 
   try {
-    const res = await apiFetch(url, "/health", "GET", null, secret);
-    if (!res.ok) { throw new Error("Invalid secret or Worker not reachable"); }
+    // Validate secret against a protected admin endpoint — /health is public
+    // so we use /admin/licenses which requires a valid ADMIN_SECRET
+    const res = await apiFetch(url, "/admin/licenses?limit=1", "GET", null, secret);
+    if (res.status === 401 || res.status === 403) {
+      throw new Error("Invalid Admin Secret. Please check your password.");
+    }
+    if (!res.ok && res.status !== 200) {
+      throw new Error("Worker not reachable. Check the Worker URL.");
+    }
 
     WORKER_URL  = url;
     ADMIN_TOKEN = secret;
@@ -799,6 +806,7 @@ async function loadAll() {
 async function loadLicenses() {
   try {
     const res  = await apiFetch(null, "/admin/licenses");
+    if (res.status === 401 || res.status === 403) { doLogout(); return; }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     licenses = data || [];
@@ -812,6 +820,7 @@ async function loadLicenses() {
 async function loadDevices() {
   try {
     const res  = await apiFetch(null, "/admin/devices");
+    if (res.status === 401 || res.status === 403) { doLogout(); return; }
     const data = await res.json();
     if (!res.ok) throw new Error(data.error);
     devices = data || [];
