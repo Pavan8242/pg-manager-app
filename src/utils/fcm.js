@@ -17,6 +17,7 @@
 
 import { Capacitor } from "@capacitor/core";
 import { App as CapApp } from "@capacitor/app";
+import { Device } from "@capacitor/device";
 import { REGISTER_TOKEN_URL } from "../constants.js";
 
 const FCM_TOKEN_SENT_KEY    = "sm_fcm_token_sent";
@@ -61,6 +62,7 @@ export async function registerFCMToken() {
     const deviceId   = getOrCreateDeviceId();
     const platform   = Capacitor.getPlatform(); // "android" | "ios" | "web"
     const appVersion = await getAppVersion();
+    const { deviceName, deviceModel } = await getDeviceInfo();
 
     // POST token + metadata to Cloudflare Worker
     const response = await fetch(REGISTER_TOKEN_URL, {
@@ -73,6 +75,8 @@ export async function registerFCMToken() {
         deviceId,
         platform,
         appVersion,
+        deviceName,
+        deviceModel,
         registeredAt: new Date().toISOString(),
       }),
     });
@@ -111,6 +115,22 @@ async function getAppVersion() {
     return info.version || "unknown";
   } catch {
     return "unknown";
+  }
+}
+
+/**
+ * Gets the device name and model via @capacitor/device.
+ * Falls back to null if not available (e.g. web/dev mode).
+ */
+async function getDeviceInfo() {
+  try {
+    const info = await Device.getInfo();
+    return {
+      deviceName:  info.name         || null, // e.g. "Pavan's Phone"
+      deviceModel: info.model        || null, // e.g. "Pixel 7"
+    };
+  } catch {
+    return { deviceName: null, deviceModel: null };
   }
 }
 

@@ -489,6 +489,8 @@ select.filter-select {
               <tr>
                 <th>School Name</th>
                 <th>License Key</th>
+                <th>Device Name</th>
+                <th>Device Model</th>
                 <th>Platform</th>
                 <th>App Version</th>
                 <th>Device ID</th>
@@ -1085,10 +1087,12 @@ function renderDevices() {
 
   let rows = devices.filter(d => {
     const matchQ = !q ||
-      (d.schoolName||"").toLowerCase().includes(q) ||
-      (d.licenseKey||"").toLowerCase().includes(q) ||
-      (d.deviceId||"").toLowerCase().includes(q)   ||
-      (d.platform||"").toLowerCase().includes(q);
+      (d.schoolName||"").toLowerCase().includes(q)  ||
+      (d.licenseKey||"").toLowerCase().includes(q)  ||
+      (d.deviceId||"").toLowerCase().includes(q)    ||
+      (d.platform||"").toLowerCase().includes(q)    ||
+      (d.deviceName||"").toLowerCase().includes(q)  ||
+      (d.deviceModel||"").toLowerCase().includes(q);
     const matchP = !fp || (d.platform||"") === fp;
     return matchQ && matchP;
   });
@@ -1113,6 +1117,8 @@ function renderDevices() {
           ? `<code style="font-family:monospace; font-size:11px; color:var(--primary);">${d.licenseKey}</code>`
           : `<span style="color:var(--text-3); font-size:12px;">${d.key}</span>`}
       </td>
+      <td style="font-size:12px;">${d.deviceName  || '<span style="color:var(--text-3)">—</span>'}</td>
+      <td style="font-size:12px;">${d.deviceModel || '<span style="color:var(--text-3)">—</span>'}</td>
       <td>${platformBadge(d.platform)}</td>
       <td>
         <span class="badge badge-blue">${d.appVersion || "?"}</span>

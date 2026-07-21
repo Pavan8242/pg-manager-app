@@ -255,6 +255,8 @@ async function handleListDevices(request, env, cors) {
         deviceId:     record.deviceId     || null,
         platform:     record.platform     || "unknown",
         appVersion:   record.appVersion   || "unknown",
+        deviceName:   record.deviceName   || null,
+        deviceModel:  record.deviceModel  || null,
         registeredAt: record.registeredAt || null,
         updatedAt:    record.updatedAt    || null,
         tokenSuffix:  record.fcmToken ? `…${record.fcmToken.slice(-8)}` : null,
@@ -361,7 +363,7 @@ async function handleRegisterToken(request, env, cors) {
     return json({ error: "Invalid JSON" }, 400, cors);
   }
 
-  const { fcmToken, licenseKey, deviceId, platform, appVersion, registeredAt, schoolName } = body;
+  const { fcmToken, licenseKey, deviceId, platform, appVersion, registeredAt, schoolName, deviceName, deviceModel } = body;
   if (!fcmToken || typeof fcmToken !== "string") {
     return json({ error: "fcmToken is required" }, 400, cors);
   }
@@ -379,6 +381,8 @@ async function handleRegisterToken(request, env, cors) {
     deviceId:     deviceId   || null,
     platform:     platform   || "unknown",
     appVersion:   appVersion || "unknown",
+    deviceName:   deviceName  || null,
+    deviceModel:  deviceModel || null,
     registeredAt: registeredAt || new Date().toISOString(),
     updatedAt:    new Date().toISOString(),
   };
