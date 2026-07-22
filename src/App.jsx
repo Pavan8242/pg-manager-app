@@ -287,7 +287,30 @@ export function App() {
 
   // ── Gate: show activation screen if license invalid ──────────────────
   if (licenseStatus === "invalid") {
-    return <ActivationPage onSuccess={() => setLicenseStatus("ok")} reason={licenseReason} onGetLicense={() => setShowSubscription(true)} />;
+    // Resolve the school that was last active so we can show its name
+    const lastSchoolId = localStorage.getItem("lastSchoolId");
+    const blockedSchool = lastSchoolId
+      ? DB.getSchools().find((s) => s.id === lastSchoolId) || null
+      : null;
+
+    // Show SubscriptionPage as an overlay when user taps "View plans & pricing"
+    if (showSubscription) {
+      return (
+        <SubscriptionPage
+          school={blockedSchool}
+          licenseStatus={initialLicense}
+          onBack={() => setShowSubscription(false)}
+        />
+      );
+    }
+    return (
+      <ActivationPage
+        onSuccess={() => setLicenseStatus("ok")}
+        reason={licenseReason}
+        onGetLicense={() => setShowSubscription(true)}
+        schoolName={blockedSchool?.name || null}
+      />
+    );
   }
 
   if (!school) {

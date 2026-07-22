@@ -7,6 +7,9 @@ const EMAILJS_SERVICE_ID    = import.meta.env.VITE_EMAILJS_SERVICE_ID    ?? "";
 const EMAILJS_PURCHASE_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_PURCHASE_TEMPLATE_ID ?? "";
 const EMAILJS_PUBLIC_KEY    = import.meta.env.VITE_EMAILJS_PUBLIC_KEY    ?? "";
 
+// EmailJS v4+ requires init() before send()
+emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
+
 const PLANS = [
   {
     id:       "monthly",
@@ -139,8 +142,6 @@ export function SubscriptionPage({ school, licenseStatus, onBack }) {
       setErrorMsg("");
 
       try {
-        emailjs.init({ publicKey: EMAILJS_PUBLIC_KEY });
-
         await emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_PURCHASE_TEMPLATE_ID, {
           school_name:   form.schoolName.trim(),
           admin_name:    form.adminName.trim() || "—",

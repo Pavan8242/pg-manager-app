@@ -418,7 +418,7 @@ export function AuthScreen({ view, setView, onLogin, onCreated, toast }) {
         <img src={appLogo} alt="School Manager" style={{ width: "100%", height: "100%", objectFit: "contain" }} />
       </div>
       <div className="login-title">School Manager</div>
-      <div className="login-sub">Fully offline • Secure • Fast</div>
+      <div className="login-sub">Offline • Secure • Fast</div>
 
       {view === "start" && (
         <div className="login-card">

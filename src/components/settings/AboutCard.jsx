@@ -67,7 +67,7 @@ export function AboutCard() {
     <div className="card about-card">
       <div className="about-app-name">School Manager</div>
       <div className="about-version">Version 1.0.0</div>
-      <div className="about-tagline">Fully Offline · Secure · Fast</div>
+      <div className="about-tagline">Offline · Secure · Fast</div>
 
       <div className="about-divider" />
 

@@ -20,9 +20,10 @@ import { App as CapApp } from "@capacitor/app";
 import { Device } from "@capacitor/device";
 import { REGISTER_TOKEN_URL } from "../constants.js";
 
-const FCM_TOKEN_SENT_KEY    = "sm_fcm_token_sent";
-const LICENSE_KEY_STORAGE   = "sm_license_token";
-const DEVICE_ID_KEY         = "sm_device_id";
+const FCM_TOKEN_SENT_KEY     = "sm_fcm_token_sent";
+const FCM_TOKEN_VERSION_KEY  = "sm_fcm_token_version";
+const LICENSE_KEY_STORAGE    = "sm_license_token";
+const DEVICE_ID_KEY          = "sm_device_id";
 
 // ─── Secure store wrapper ────────────────────────────────────────────────
 const secureStore = {
@@ -48,9 +49,11 @@ export async function registerFCMToken() {
     const { token } = await FirebaseMessaging.getToken();
     if (!token) return;
 
-    // Skip if we already sent this exact token
-    const lastSentToken = secureStore.get(FCM_TOKEN_SENT_KEY);
-    if (lastSentToken === token) return;
+    // Skip if we already sent this exact token AND app version hasn't changed
+    const lastSentToken   = secureStore.get(FCM_TOKEN_SENT_KEY);
+    const lastSentVersion = secureStore.get(FCM_TOKEN_VERSION_KEY);
+    const appVersion      = await getAppVersion();
+    if (lastSentToken === token && lastSentVersion === appVersion) return;
 
     // Get the license key + school name from stored JWT
     const licenseToken  = secureStore.get(LICENSE_KEY_STORAGE);
@@ -61,7 +64,6 @@ export async function registerFCMToken() {
     // Collect device metadata — no PII, purely technical identifiers
     const deviceId   = getOrCreateDeviceId();
     const platform   = Capacitor.getPlatform(); // "android" | "ios" | "web"
-    const appVersion = await getAppVersion();
     const { deviceName, deviceModel } = await getDeviceInfo();
 
     // POST token + metadata to Cloudflare Worker
@@ -82,8 +84,9 @@ export async function registerFCMToken() {
     });
 
     if (response.ok) {
-      // Cache sent token — avoid re-sending on every launch
-      secureStore.set(FCM_TOKEN_SENT_KEY, token);
+      // Cache token + version — re-register if either changes
+      secureStore.set(FCM_TOKEN_SENT_KEY,    token);
+      secureStore.set(FCM_TOKEN_VERSION_KEY, appVersion);
     }
   } catch {
     // Silently fail — notifications are non-critical

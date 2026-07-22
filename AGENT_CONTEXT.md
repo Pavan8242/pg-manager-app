@@ -7,7 +7,7 @@
 
 ## 1. What This App Is
 
-**School Manager** — fully offline, mobile-first school administration app.
+**School Manager** — offline-first, mobile-first school administration app.
 Runs as native Android (Capacitor) and browser. Zero backend during normal use.
 Target: small Indian schools. Single admin per school. Currency: INR (₹).
 
@@ -493,7 +493,6 @@ PAYMENT_MODES = ["Cash","UPI","Bank Transfer","Cheque","Card"]
 
 ## 16. Known Bugs / Issues to Fix
 
-- **ActivationPage.jsx line 32**: subtitle says "Your 30-day free trial has ended" but trial is actually **15 days** (`TRIAL_DAYS = 15` in `license.js`)
 - **Auth.jsx**: `import React from "react"` is unused (React 19 JSX transform doesn't need it — harmless lint warning)
 - **StudentsPage.jsx**: `prevClass` and `nextClass` calculation has a minor logic issue in the `filterIdx + 1 === 0` check (can never be true)
 
