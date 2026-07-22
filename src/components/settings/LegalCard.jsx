@@ -2,13 +2,13 @@ import React, { useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 
 const PRIVACY_POLICY = `Privacy Policy
-Last updated: June 2026
+Last updated: July 2026
 
 1. Introduction
-School Manager ("the App") is developed and operated by Pavan ("we", "us", or "our"). This Privacy Policy explains how we handle information when you use the App.
+PG Manager ("the App") is developed and operated by Pavan ("we", "us", or "our"). This Privacy Policy explains how we handle information when you use the App.
 
 2. Data Storage
-The App stores all school data — including student records, staff information, fee details, attendance, and exam results — exclusively on your device using local storage. We do not collect, transmit, or store any of this data on our servers.
+The App stores all property data — including tenant records, room details, rent history, and expense records — exclusively on your device using local storage. We do not collect, transmit, or store any of this data on our servers.
 
 3. Data We Do Not Collect
 We do not collect personal information such as names, email addresses, phone numbers, or financial records. We do not use analytics, advertising SDKs, or tracking tools of any kind.
@@ -23,34 +23,34 @@ To use the App beyond the free trial, a license key is required. During activati
 The App may optionally connect to Google Drive for backup purposes. This connection is initiated solely by you and governed by Google's own Privacy Policy. We do not access or store your Google account credentials.
 
 7. Data Security
-All school data remains on your device and is never transmitted to any server during normal use. You are responsible for keeping your device secure and maintaining backups of your data.
+All property data remains on your device and is never transmitted to any server during normal use. You are responsible for keeping your device secure and maintaining backups of your data.
 
-8. Children's Privacy
-The App is a management tool used by school administrators. It may contain records of minors (students). This data is entered by the school administrator and stored locally on their device only. We do not have access to this data.
+8. Tenant Data
+The App is a management tool used by PG and property owners. It may contain records of tenants including contact details and Aadhaar numbers. This data is entered by the property owner and stored locally on their device only. We do not have access to this data.
 
 9. Changes to This Policy
 We may update this Privacy Policy from time to time. Changes will be reflected within the App. Continued use of the App after changes constitutes acceptance of the updated policy.
 
 10. Contact Us
-If you have questions about this Privacy Policy, email us at: schoolmanagersupport@gmail.com`;
+If you have questions about this Privacy Policy, email us at: pgmanagersupport@gmail.com`;
 
 const TERMS_CONDITIONS = `Terms and Conditions
-Last updated: June 2026
+Last updated: July 2026
 
 1. Acceptance of Terms
-By downloading, installing, or using School Manager ("the App"), you agree to be bound by these Terms and Conditions. If you do not agree, do not use the App.
+By downloading, installing, or using PG Manager ("the App"), you agree to be bound by these Terms and Conditions. If you do not agree, do not use the App.
 
 2. License to Use
-We grant you a limited, non-exclusive, non-transferable license to use the App for managing your school's administrative records. This license is personal to you and the school for which a valid license key has been activated.
+We grant you a limited, non-exclusive, non-transferable license to use the App for managing your PG or rental property records. This license is personal to you and the property for which a valid license key has been activated.
 
 3. Subscription and Payment
 The App offers a free trial period of 15 days from the date of first installation. After the trial period, continued use requires a paid subscription. Subscription plans and pricing are communicated directly via WhatsApp or email. Payments are non-refundable unless required by applicable law.
 
 4. License Keys
-Each license key is valid for one device and one school only. License keys must not be shared, resold, or transferred without prior written consent. We reserve the right to revoke a license key if misuse is detected.
+Each license key is valid for one device and one property only. License keys must not be shared, resold, or transferred without prior written consent. We reserve the right to revoke a license key if misuse is detected.
 
 5. Permitted Use
-You may use the App to manage student records, staff data, fees, attendance, exams, and school reports for your own institution. You may not use the App for any unlawful purpose or in a way that infringes the rights of others.
+You may use the App to manage tenant records, room details, rent collections, expenses, and property reports for your own property. You may not use the App for any unlawful purpose or in a way that infringes the rights of others.
 
 6. Prohibited Use
 You must not: (a) reverse engineer, decompile, or modify the App; (b) distribute or resell the App or any part of it; (c) use the App to store or process data in violation of applicable laws; (d) attempt to circumvent the licensing or trial system.
@@ -71,7 +71,7 @@ To the fullest extent permitted by law, we shall not be liable for any indirect,
 These Terms are governed by the laws of India. Any disputes shall be subject to the exclusive jurisdiction of the courts in Hyderabad, Telangana, India.
 
 12. Contact Us
-For questions regarding these Terms, email us at: schoolmanagersupport@gmail.com`;
+For questions regarding these Terms, email us at: pgmanagersupport@gmail.com`;
 
 export function LegalCard() {
   const [open, setOpen] = useState(null); // "privacy" | "terms" | null

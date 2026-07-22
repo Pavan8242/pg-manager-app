@@ -2,172 +2,114 @@ export const RUPEE = "\u20B9";
 
 // ─── Licensing ────────────────────────────────────────────────────────────
 // Replace this URL with your Cloudflare Worker URL after deploy.
-// Format: https://school-manager-license.<your-subdomain>.workers.dev/activate
+// Format: https://pg-manager-license.<your-subdomain>.workers.dev/activate
 // During local dev with `wrangler dev`, use: http://localhost:8787/activate
 export const ACTIVATION_URL =
-  "https://school-manager-license.pavan-school-manager.workers.dev/activate";
+  "https://pg-manager-license.<your-subdomain>.workers.dev/activate";
 
 export const REGISTER_TOKEN_URL =
-  "https://school-manager-license.pavan-school-manager.workers.dev/register-token";
+  "https://pg-manager-license.<your-subdomain>.workers.dev/register-token";
 
 // ─── Google Drive Backup ───────────────────────────────────────────────────
 // Set VITE_GOOGLE_CLIENT_ID in your .env file (already in .gitignore)
 export const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? "";
 
 export const PAGE_TITLES = {
-  dashboard: "Dashboard",
-  classes: "Classes",
-  staff: "Staff",
-  fees: "Fees",
-  expenses: "Expenses",
+  dashboard:  "Dashboard",
+  rooms:      "Rooms",
+  tenants:    "Tenants",
+  rent:       "Rent",
+  expenses:   "Expenses",
   attendance: "Attendance",
-  exams: "Exams & Marks",
-  reports: "Reports",
-  holidays: "Holidays",
-  settings: "Settings",
+  reports:    "Reports",
+  notices:    "Notices",
+  settings:   "Settings",
+  staff:      "Staff",
 };
 
-export const HOLIDAY_TYPES = ["National", "Regional", "State", "School", "Other"];
+export const ROOM_TYPES = ["Single", "Double", "Triple", "Dormitory", "Studio", "Deluxe"];
+export const ROOM_STATUS = ["Occupied", "Vacant", "Under Maintenance"];
 
-export const FEE_TYPES = [
-  "Monthly Fee",
-  "Term Fee",
-  "Annual Fee",
-  "Transport Fee",
-  "Exam Fee",
-  "Library Fee",
-  "Uniform Fee",
-  "Miscellaneous",
+export const AMENITIES = [
+  "AC", "Fan", "Attached Bathroom", "WiFi", "TV",
+  "Geyser", "Wardrobe", "Balcony", "Kitchen Access",
+];
+
+export const NOTICE_TYPES = ["General", "Maintenance", "Payment", "Rules", "Event", "Emergency"];
+
+export const MAINTENANCE_CATEGORIES = [
+  "Electrical", "Plumbing", "Carpentry", "Painting",
+  "Cleaning", "AC Service", "Appliance Repair", "Other",
 ];
 
 export const EXPENSE_CATEGORIES = [
   "Salary",
-  "Rent",
-  "Utilities",
-  "Transport",
-  "Stationery",
+  "Electricity",
+  "Water",
+  "Gas",
+  "Internet",
   "Maintenance",
-  "Exam",
-  "Library",
-  "Uniform",
-  "Donation",
+  "Cleaning",
+  "Furniture",
+  "Groceries",
   "Miscellaneous",
 ];
 
 export const INCOME_CATEGORIES = [
-  "Tuition Fee",
-  "Admission Fee",
-  "Re-Admission Fee",
-  "Transport Fee",
-  "Exam Fee",
-  "Library Fee",
-  "Uniform Fee",
-  "Development Fee",
-  "Annual Charges",
-  "Activity Fee",
-  "Sports Fee",
-  "Computer Lab Fee",
-  "Government Grant",
-  "Donation Received",
-  "Rental Income",
+  "Rent",
+  "Security Deposit",
+  "Late Fee",
+  "Laundry",
+  "Parking",
   "Miscellaneous Income",
 ];
 
 export const PAYMENT_MODES = ["Cash", "UPI", "Bank Transfer", "Cheque", "Card"];
 
 /* ── SUGGESTION LISTS ── */
-export const CLASS_NAME_SUGGESTIONS = [
-  "Nursery", "LKG", "UKG",
-  "Class 1", "Class 2", "Class 3", "Class 4", "Class 5",
-  "Class 6", "Class 7", "Class 8", "Class 9", "Class 10",
-  "Class 11", "Class 12",
-  "Grade 1", "Grade 2", "Grade 3", "Grade 4", "Grade 5",
-  "Grade 6", "Grade 7", "Grade 8", "Grade 9", "Grade 10",
+export const ROOM_NUMBER_SUGGESTIONS = [
+  "101", "102", "103", "104", "105",
+  "201", "202", "203", "204", "205",
+  "301", "302", "303", "304", "305",
+  "G1", "G2", "G3", "F1", "F2",
 ];
 
-export const SECTION_SUGGESTIONS = ["A", "B", "C", "D", "E"];
-
-export const SUBJECT_SUGGESTIONS = [
-  "Mathematics", "Science", "English", "Hindi", "Social Science",
-  "Physics", "Chemistry", "Biology", "History", "Geography",
-  "Civics", "Economics", "Computer Science", "Sanskrit", "Urdu",
-  "Telugu", "Tamil", "Kannada", "Malayalam", "Marathi",
-  "Physical Education", "Art", "Music", "Environmental Studies",
-  "General Knowledge", "Moral Science", "Value Education",
-];
-
-export const EXAM_NAME_SUGGESTIONS = [
-  "Unit Test 1", "Unit Test 2", "Unit Test 3", "Unit Test 4",
-  "Monthly Test", "Quarterly Exam", "Half Yearly Exam",
-  "Pre-Final Exam", "Annual Exam", "Term 1 Exam", "Term 2 Exam",
-  "Revision Test", "Practice Test",
-];
-
-export const FEE_LABEL_SUGGESTIONS = [
-  "Tuition Fee", "Monthly Fee", "Annual Fee", "Term Fee",
-  "Development Fee", "Admission Fee", "Re-admission Fee",
-  "Transport Fee", "Bus Fee", "Van Fee",
-  "Exam Fee", "Board Exam Fee",
-  "Library Fee", "Book Fee", "Stationery Fee",
-  "Uniform Fee", "Sports Fee",
-  "Computer Lab Fee", "Science Lab Fee",
-  "Activity Fee", "Miscellaneous",
+export const FLOOR_SUGGESTIONS = [
+  "Ground Floor", "1st Floor", "2nd Floor", "3rd Floor",
+  "4th Floor", "Basement",
 ];
 
 export const DESIGNATION_SUGGESTIONS = [
-  "Teacher", "PGT", "TGT", "PRT", "Head Teacher",
-  "Principal", "Vice Principal", "Head Master", "Head Mistress",
-  "Librarian", "Lab Assistant", "Accountant", "Clerk",
-  "Peon", "Security Guard", "Driver", "Cook",
-  "Administrative Officer", "Counsellor",
+  "Caretaker", "Manager", "Security Guard", "Cook",
+  "Cleaning Staff", "Maintenance Staff", "Warden", "Helper",
 ];
 
-export const QUALIFICATION_SUGGESTIONS = [
-  "B.Ed", "M.Ed", "B.A", "M.A", "B.Sc", "M.Sc",
-  "B.Com", "M.Com", "B.Tech", "M.Tech",
-  "Diploma", "D.El.Ed", "B.El.Ed",
-  "Ph.D", "CTET", "STET",
-];
-
-export const MEDIUM_SUGGESTIONS = [
-  "English", "Hindi", "Telugu", "Tamil", "Kannada",
-  "Malayalam", "Marathi", "Bengali", "Gujarati", "Punjabi",
-  "Urdu", "Sanskrit",
+export const OCCUPATION_SUGGESTIONS = [
+  "Student", "Software Engineer", "Government Employee",
+  "Teacher", "Doctor", "Nurse", "Accountant", "Lawyer",
+  "Business Owner", "Self Employed", "Other",
 ];
 
 export const VENDOR_SUGGESTIONS = [
-  "Book Store", "Stationery Shop", "Uniform Supplier",
-  "Transport Agency", "Furniture Shop", "Electronic Store",
-  "Maintenance Contractor", "Cleaning Agency",
-  "Canteen Vendor", "Sports Supplier",
+  "Electrician", "Plumber", "Carpenter", "Painter",
+  "AC Technician", "Cleaning Agency", "Furniture Shop",
+  "Electronics Store", "Hardware Store", "Contractor",
 ];
 
 export const INCOME_TITLE_SUGGESTIONS = [
-  "Tuition Fee Collection",
-  "Admission Fee",
-  "Re-Admission Fee",
-  "Transport Fee Collection",
-  "Exam Fee Collection",
-  "Annual Day Charges",
-  "Sports Fee Collection",
-  "Computer Lab Fee",
-  "Library Fee Collection",
-  "Uniform Fee Collection",
-  "Development Fee",
-  "Government Grant",
-  "Donation Received",
-  "Rental Income",
-  "Miscellaneous Receipt",
+  "Monthly Rent",
+  "Security Deposit Received",
+  "Advance Rent",
+  "Late Fee",
+  "Laundry Charges",
+  "Parking Fee",
+  "Miscellaneous Income",
 ];
 
 export const EXPENSE_TITLE_SUGGESTIONS = [
-  "Teacher Salary", "Staff Salary", "Driver Salary",
-  "Office Rent", "Building Rent",
-  "Electricity Bill", "Water Bill", "Internet Bill",
-  "Bus Maintenance", "Vehicle Fuel",
-  "Notebook Purchase", "Stationery Purchase",
-  "Furniture Repair", "Building Maintenance",
-  "Exam Paper Printing", "Annual Day Expenses",
-  "Sports Day Expenses", "Library Books",
-  "Uniform Purchase", "Student Donation",
+  "Staff Salary", "Caretaker Salary", "Security Guard Salary",
+  "Electricity Bill", "Water Bill", "Gas Bill", "Internet Bill",
+  "Building Maintenance", "Plumbing Work", "Electrical Work",
+  "Painting", "Cleaning Charges", "Furniture Repair",
+  "AC Service", "Pest Control", "Miscellaneous Expense",
 ];

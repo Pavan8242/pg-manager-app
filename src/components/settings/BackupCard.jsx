@@ -39,8 +39,8 @@ async function shareFile(filename, jsonString) {
       recursive: true,
     });
     await Share.share({
-      title: "School Manager Backup",
-      text: "School Manager data backup — " + filename,
+      title: "PG Manager Backup",
+      text: "PG Manager data backup — " + filename,
       url: write.uri,
       dialogTitle: "Save or share backup",
     });
@@ -63,7 +63,7 @@ export function BackupCard({ toast, logout, askConfirm }) {
   const [restoringDrive, setRestoringDrive] = useState(false);
   const fileRef = useRef(null);
 
-  const filename   = `schoolmanager_backup_${DB.today()}.json`;
+  const filename   = `pgmanager_backup_${DB.today()}.json`;
   const lastBackup = getLastBackupDate();
 
   function toggleAuto(val) {
@@ -172,7 +172,7 @@ export function BackupCard({ toast, logout, askConfirm }) {
         try {
           const canShare = await Share.canShare();
           if (canShare?.value) {
-            await Share.share({ title: "School Manager Backup", url: path, dialogTitle: "Share or save backup" });
+            await Share.share({ title: "PG Manager Backup", url: path, dialogTitle: "Share or save backup" });
           }
         } catch { /* share is optional */ }
         return;
@@ -253,7 +253,7 @@ export function BackupCard({ toast, logout, askConfirm }) {
               <div className="text-sm font-bold">Google Drive Backup</div>
               <div className="text-xs text-muted">
                 {driveConn
-                  ? "Connected — backups saved to \"School Manager Backups\" folder"
+                  ? "Connected — backups saved to \"PG Manager Backups\" folder"
                   : "Also save to your Google Drive"}
               </div>
             </div>

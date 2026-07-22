@@ -1,5 +1,5 @@
 /**
- * School Manager — License + Push Notification Worker
+ * PG Manager — License + Push Notification Worker
  * Cloudflare Workers + KV
  *
  * KV namespaces:
@@ -13,18 +13,18 @@
  *
  * ── Public Endpoints ──────────────────────────────────────────────────────────
  *   POST /activate        { licenseKey, deviceId? }
- *   POST /register-token  { fcmToken, licenseKey?, deviceId?, platform?, appVersion?, registeredAt?, schoolName? }
+ *   POST /register-token  { fcmToken, licenseKey?, deviceId?, platform?, appVersion?, registeredAt?, propertyName? }
  *   GET  /health
  *
  * ── Admin Endpoints (require: Authorization: Bearer <ADMIN_SECRET>) ───────────
  *   GET    /admin/licenses              → list all license keys
- *   POST   /admin/licenses              { licenseKey?, schoolName, plan, durationDays, notes? }
+ *   POST   /admin/licenses              { licenseKey?, propertyName, plan, durationDays, notes? }
  *   DELETE /admin/licenses/:key         → delete a license key
  *   GET    /admin/devices               → list all registered devices
  *   POST   /admin/send-notification     { target: "all"|"device:<key>"|"license:<key>", title, body, data? }
  */
 
-const FCM_PROJECT_ID = "school-manager-licensing";
+const FCM_PROJECT_ID = "pg-manager-licensing";
 
 // Plan presets — custom overrides durationDays directly
 const PLAN_DURATIONS = {
@@ -35,14 +35,14 @@ const PLAN_DURATIONS = {
 };
 
 const REMINDERS = [
-  { title: "📋 Attendance Reminder",   body: "Mark today's attendance before the day ends!" },
-  { title: "💰 Fee Collections",       body: "Update today's fee collections and payments." },
-  { title: "📝 Exam Records",          body: "Don't forget to add today's exam scores." },
-  { title: "🔄 Student Data",          body: "Keep your student records up to date." },
-  { title: "📊 Daily Reports",         body: "Check today's summary in the Reports section." },
-  { title: "🏫 School Records",        body: "A quick reminder to update your school data today." },
-  { title: "📅 Daily Update",          body: "Have you updated today's class records?" },
-  { title: "💡 Quick Reminder",        body: "Log today's expenses and income in the app." },
+  { title: "💰 Rent Reminder",    body: "Check today's rent collections and pending payments." },
+  { title: "🏠 Tenant Update",    body: "Keep your tenant records up to date." },
+  { title: "🔧 Maintenance",      body: "Check if there are any pending maintenance requests." },
+  { title: "📊 Daily Summary",    body: "Review today's income and expenses." },
+  { title: "💡 Quick Reminder",   body: "Update today's payments and tenant activity." },
+  { title: "📅 Monthly Rent",     body: "Have you recorded this month's rent collections?" },
+  { title: "🔑 Vacant Rooms",     body: "Check your vacant rooms and update availability." },
+  { title: "📋 PG Records",       body: "A reminder to update your property records today." },
 ];
 
 // ─── CORS headers ─────────────────────────────────────────────────────────────

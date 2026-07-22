@@ -5,3 +5,18 @@ ios/
 *.log
 npm-debug.log*
 .env
+
+# Android secrets
+*.jks
+*.keystore
+android/app/google-services.json
+android/.gradle/
+android/app/build/
+android/.kotlin/
+
+# Wrangler local state
+.wrangler/
+
+# Cloudflare scripts with keys
+cloudflare/worker/scripts/newkey.json
+cloudflare/worker/scripts/reset.json

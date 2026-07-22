@@ -1,8 +1,8 @@
 {
-  "name": "school-manager",
-  "displayName": "School Manager",
+  "name": "pg-manager",
+  "displayName": "PG Manager",
   "version": "1.0.0",
-  "description": "Fully offline school management app built with React",
+  "description": "Offline-first PG and tenant management app built with React",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",

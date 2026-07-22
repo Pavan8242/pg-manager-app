@@ -1,4 +1,4 @@
-# School Manager — Operations Guide
+# PG Manager — Operations Guide
 
 > Quick reference for day-to-day tasks. All commands run in PowerShell.
 
@@ -6,14 +6,12 @@
 
 ## SECTION 1 — LICENSE KEYS
 
-### Create a new license key
+### Generate a new license key
 
-**Step 1 — Generate a key**
-
-Run this in PowerShell to get a random key:
+Run in PowerShell to generate a key:
 ```powershell
 $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-$key = "SM26-"
+$key = "PGM-"
 1..3 | ForEach-Object {
     $group = -join (1..4 | ForEach-Object { $chars[(Get-Random -Maximum $chars.Length)] })
     $key += $group + "-"
@@ -21,25 +19,21 @@ $key = "SM26-"
 $key = $key.TrimEnd("-")
 Write-Host $key
 ```
-Example output: `SM26-K9PL-3RVT-MW82`  
-Copy this key — you'll need it in Step 2 and Step 3.
+Example output: `PGM-K9PL-3RVT-MW82`
 
 ---
 
-**Step 2 — Create the key file**
+### Create and upload a key
 
-Create a new file at:
-```
-C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker\scripts\newkey.json
-```
+**Step 1 — Create the key file**
 
-Paste this content (edit schoolName, plan, durationDays):
+Create `cloudflare/worker/scripts/newkey.json`:
 ```json
 {
-  "schoolName":   "Sunrise Public School",
+  "propertyName": "Green Valley PG",
   "plan":         "annual",
   "durationDays": 365,
-  "createdAt":    "2026-06-14",
+  "createdAt":    "2026-07-22",
   "used":         false,
   "activatedAt":  null,
   "expiresAt":    null,
@@ -49,108 +43,51 @@ Paste this content (edit schoolName, plan, durationDays):
 
 Plan options:
 
-| plan value | durationDays | Price |
+| plan | durationDays | Suggested Price |
 |---|---|---|
 | `"monthly"` | `30` | ₹299–₹499 |
 | `"quarterly"` | `90` | ₹799–₹1,199 |
 | `"annual"` | `365` | ₹2,499–₹3,999 |
-| `"lifetime"` | `3650` | ₹7,999–₹12,999 |
+| `"lifetime"` | `36500` | ₹7,999–₹12,999 |
 
----
-
-**Step 3 — Upload the key to Cloudflare**
-
-Replace `SM26-K9PL-3RVT-MW82` with your generated key:
+**Step 2 — Upload to Cloudflare KV**
 ```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
-npx wrangler kv key put --binding=LICENSE_KEYS "SM26-K9PL-3RVT-MW82" --path="scripts/newkey.json" --preview false
+cd C:\Users\Pavan\Desktop\apps\PgManagerApp\cloudflare\worker
+npx wrangler kv key put --binding=LICENSE_KEYS "PGM-K9PL-3RVT-MW82" --path="scripts/newkey.json" --preview false
 ```
 
-**Step 4 — Send key to school**
-
-Send the key via WhatsApp. School opens the app → enters the key → done.
+**Step 3 — Send to PG owner**
+Send the key via WhatsApp. Owner opens the app → enters the key → done.
 
 ---
 
-### View a key (check status)
-
+### View a key (check activation status)
 ```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
-npx wrangler kv key get --binding=LICENSE_KEYS "SM26-K9PL-3RVT-MW82" --preview false
+cd C:\Users\Pavan\Desktop\apps\PgManagerApp\cloudflare\worker
+npx wrangler kv key get --binding=LICENSE_KEYS "PGM-K9PL-3RVT-MW82" --preview false
 ```
-
-Shows: schoolName, plan, used (true/false), activatedAt, expiresAt, deviceId.
-
----
 
 ### List all keys
-
 ```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
 npx wrangler kv key list --binding=LICENSE_KEYS --preview false
+# Filter by year:
+npx wrangler kv key list --binding=LICENSE_KEYS --prefix "PGM-" --preview false
 ```
 
-Filter by year (e.g. only 2026 keys):
-```powershell
-npx wrangler kv key list --binding=LICENSE_KEYS --prefix "SM26-" --preview false
-```
+### Reset a key (owner changed phone)
+Create `scripts/reset.json` with `"used": false, "activatedAt": null, "expiresAt": null, "deviceId": null` and re-upload with the same key name. Owner can activate on new device.
 
----
-
-### Reset a key (school changed phone, support case)
-
-**Step 1 — Create a reset file**
-
-Create a file at:
-```
-C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker\scripts\reset.json
-```
-
-Paste this (keep original schoolName, plan, durationDays):
-```json
-{
-  "schoolName":   "Sunrise Public School",
-  "plan":         "annual",
-  "durationDays": 365,
-  "createdAt":    "2026-06-14",
-  "used":         false,
-  "activatedAt":  null,
-  "expiresAt":    null,
-  "deviceId":     null
-}
-```
-
-**Step 2 — Upload**
-```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
-npx wrangler kv key put --binding=LICENSE_KEYS "SM26-K9PL-3RVT-MW82" --path="scripts/reset.json" --preview false
-```
-
-School can now re-activate on their new device.
-
----
-
-### Renew a school's license (they paid again)
-
-Generate a brand new key (Step 1 above), create a new key file with the new duration, upload it, send to school. They enter it in the app — the old license is replaced automatically.
-
----
+### Renew a license
+Generate a new key, create its file with the new duration, upload it, send to owner. Old JWT expires naturally.
 
 ### Delete a key (revoke access)
-
 ```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
-npx wrangler kv key delete --binding=LICENSE_KEYS "SM26-K9PL-3RVT-MW82" --preview false
+npx wrangler kv key delete --binding=LICENSE_KEYS "PGM-K9PL-3RVT-MW82" --preview false
 ```
 
-> Note: if the school already activated, their app keeps working until the JWT expires. This only blocks future activations.
-
----
-
-### Test backend is working
-
+### Test worker health
 ```powershell
-Invoke-RestMethod -Uri "https://school-manager-license.pavan-school-manager.workers.dev/health" -Method GET
+Invoke-RestMethod -Uri "https://pg-manager-license.<your-subdomain>.workers.dev/health" -Method GET
 ```
 Expected: `ok: True`
 
@@ -160,128 +97,72 @@ Expected: `ok: True`
 
 ### Change notification messages
 
-Open this file:
-```
-C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker\src\index.js
-```
-
-Find the `REMINDERS` array near the top (around line 10):
+Open `cloudflare/worker/src/index.js` and find the `REMINDERS` array:
 ```js
 const REMINDERS = [
-  { title: "📋 Attendance Reminder",   body: "Mark today's attendance before the day ends!" },
-  { title: "💰 Fee Collections",       body: "Update today's fee collections and payments." },
-  { title: "📝 Exam Records",          body: "Don't forget to add today's exam scores." },
-  { title: "🔄 Student Data",          body: "Keep your student records up to date." },
-  { title: "📊 Daily Reports",         body: "Check today's summary in the Reports section." },
-  { title: "🏫 School Records",        body: "A quick reminder to update your school data today." },
-  { title: "📅 Daily Update",          body: "Have you updated today's class records?" },
-  { title: "💡 Quick Reminder",        body: "Log today's expenses and income in the app." },
+  { title: "💰 Rent Reminder",    body: "Check today's rent collections and pending payments." },
+  { title: "🏠 Tenant Update",    body: "Keep your tenant records up to date." },
+  { title: "🔧 Maintenance",      body: "Check if there are any pending maintenance requests." },
+  { title: "📊 Daily Summary",    body: "Review today's income and expenses." },
+  { title: "💡 Quick Reminder",   body: "Update today's payments and tenant activity." },
 ];
 ```
 
-- To **add** a message: copy any line, paste it, change the title and body text.
-- To **edit** a message: change the title or body text directly.
-- To **delete** a message: remove the line.
-
 After editing, deploy:
 ```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
+cd C:\Users\Pavan\Desktop\apps\PgManagerApp\cloudflare\worker
 npx wrangler deploy
 ```
-
-Done — takes ~10 seconds to go live.
-
----
 
 ### Change notification timings
 
-Open this file:
-```
-C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker\wrangler.toml
-```
+Open `cloudflare/worker/wrangler.toml` → edit `[triggers]` crons block.
+Times are in UTC (IST = UTC + 5:30).
 
-Find the `[triggers]` section at the bottom:
-```toml
-[triggers]
-crons = [
-  "30 3 * * *",    # 9:00am IST
-  "30 8 * * *",    # 2:00pm IST
-  "30 12 * * *",   # 6:00pm IST
-]
-```
-
-Times are in UTC. IST = UTC + 5:30. Quick reference:
-
-| Want to send at (IST) | Write this |
+| Want (IST) | Cron string |
 |---|---|
-| 7:30am | `"0 2 * * *"` |
-| 8:00am | `"30 2 * * *"` |
 | 9:00am | `"30 3 * * *"` |
-| 12:00pm (noon) | `"30 6 * * *"` |
 | 2:00pm | `"30 8 * * *"` |
-| 4:00pm | `"30 10 * * *"` |
 | 6:00pm | `"30 12 * * *"` |
-| 8:00pm | `"30 14 * * *"` |
 
-- To **add** a time: add a new line inside the `crons = [ ]` block.
-- To **remove** a time: delete the line.
-- To **change** a time: edit the cron string.
-
-After editing, deploy:
-```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
-npx wrangler deploy
-```
+Redeploy after any change.
 
 ---
 
-### View registered device tokens (who's enrolled)
-
+### View registered device tokens
 ```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
 npx wrangler kv key list --binding=FCM_TOKENS --preview false
 ```
 
-Each entry is one school's device. Count = number of schools receiving notifications.
-
----
-
-### Remove a device token manually
-
+### Remove a stale device token
 ```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
-npx wrangler kv key delete --binding=FCM_TOKENS "license:SM26-K9PL-3RVT-MW82" --preview false
+npx wrangler kv key delete --binding=FCM_TOKENS "license:PGM-K9PL-3RVT-MW82" --preview false
 ```
 
-> Stale tokens (uninstalled apps) are auto-removed by the Worker when FCM reports them as invalid.
-
----
-
-### View live notification logs
-
+### Watch live notification logs
 ```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
+cd C:\Users\Pavan\Desktop\apps\PgManagerApp\cloudflare\worker
 npx wrangler tail
 ```
-
-When a cron fires you'll see: `FCM cron done — sent: 12, failed: 0, removed stale: 1`
 
 ---
 
 ## SECTION 3 — DEPLOY & ROLLBACK
 
-### Deploy after any change to worker code or wrangler.toml
-
 ```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
+# Deploy
+cd C:\Users\Pavan\Desktop\apps\PgManagerApp\cloudflare\worker
 npx wrangler deploy
+
+# Rollback
+npx wrangler rollback
 ```
 
-### Rollback if something breaks
-
+### Required secrets (set once)
 ```powershell
-cd C:\Users\Pavan\Desktop\schoolApp\cloudflare\worker
-npx wrangler rollback
+npx wrangler secret put JWT_SECRET
+npx wrangler secret put FCM_SERVICE_ACCOUNT
+npx wrangler secret put ADMIN_SECRET
 ```
 
 ---
@@ -290,9 +171,9 @@ npx wrangler rollback
 
 | Problem | Fix |
 |---|---|
-| "Invalid license key" | Check spelling with `kv key get` |
-| "Already activated on another device" | Reset the key (see Section 1 → Reset) |
-| School not getting notifications | Check `kv key list --binding=FCM_TOKENS` — token must exist |
-| Notifications stopped for everyone | Run `npx wrangler tail` and check for errors |
-| Worker returns 500 error | Run `npx wrangler secret list` — confirm JWT_SECRET and FCM_SERVICE_ACCOUNT exist |
-| `wrangler deploy` fails with auth error | Run `npx wrangler login` first |
+| "Invalid license key" | Run `kv key get` to check the key exists and spelling |
+| "Already activated on another device" | Reset the key (Section 1 → Reset) |
+| Owner not getting notifications | Check `kv key list --binding=FCM_TOKENS` — token must exist |
+| Notifications stopped for everyone | Run `npx wrangler tail` — check for errors |
+| Worker returns 500 | Run `npx wrangler secret list` — JWT_SECRET and FCM_SERVICE_ACCOUNT must exist |
+| `wrangler deploy` auth error | Run `npx wrangler login` first |

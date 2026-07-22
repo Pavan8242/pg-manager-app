@@ -10,7 +10,7 @@
  *                     @capacitor/browser. The user signs in in a real browser
  *                     window (which Google allows), then Google redirects back
  *                     to the app via the deep link:
- *                       com.schoolmanager.app://oauth2redirect
+ *                       com.pgmanager.app://oauth2redirect
  *                     The app listens for that App URL Open event, extracts the
  *                     access_token from the fragment, and resolves the promise.
  *
@@ -23,12 +23,12 @@ import { App } from "@capacitor/app";
 import { Browser } from "@capacitor/browser";
 
 const DRIVE_SCOPE     = "https://www.googleapis.com/auth/drive.file";
-const TOKEN_STORE_KEY = "sm_gdrive_token";
-const FOLDER_NAME     = "School Manager Backups";
+const TOKEN_STORE_KEY = "pgm_gdrive_token";
+const FOLDER_NAME     = "PG Manager Backups";
 
 // Redirect URI registered in Google Cloud Console for the Android app
 // Must exactly match what you add in Google Console → OAuth 2.0 → Authorized redirect URIs
-const NATIVE_REDIRECT_URI = "com.schoolmanager.app://oauth2redirect";
+const NATIVE_REDIRECT_URI = "com.pgmanager.app://oauth2redirect";
 
 // ─── Platform detection ──────────────────────────────────────────────────
 
@@ -182,7 +182,7 @@ async function signInWithCustomTab() {
   // Register listener — awaited so it is definitely active before browser opens
   const handle = await App.addListener("appUrlOpen", (event) => {
     const url = event.url || "";
-    if (!url.startsWith("com.schoolmanager.app://oauth2redirect")) return;
+    if (!url.startsWith("com.pgmanager.app://oauth2redirect")) return;
     handle.remove();
     Browser.close().catch(() => {});
     resolveRedirect(url);
@@ -317,7 +317,7 @@ async function getAccessToken() {
 
 // ─── Folder helper ────────────────────────────────────────────────────────
 
-/** Finds or creates the "School Manager Backups" folder in Drive. Returns folder ID. */
+/** Finds or creates the "PG Manager Backups" folder in Drive. Returns folder ID. */
 async function getOrCreateFolder(accessToken) {
   const q = `name="${FOLDER_NAME}" and mimeType="application/vnd.google-apps.folder" and trashed=false`;
   const searchRes = await fetch(
@@ -345,7 +345,7 @@ async function getOrCreateFolder(accessToken) {
 // ─── Upload ───────────────────────────────────────────────────────────────
 
 /**
- * Lists all backup JSON files in the "School Manager Backups" Drive folder.
+ * Lists all backup JSON files in the "PG Manager Backups" Drive folder.
  * Returns { success: true, files: [{ id, name, modifiedTime }] } sorted newest first,
  * or { success: false, error: string }
  */
@@ -397,7 +397,7 @@ export async function downloadDriveFile(fileId) {
 }
 
 /**
- * Uploads backup JSON to the "School Manager Backups" Drive folder.
+ * Uploads backup JSON to the "PG Manager Backups" Drive folder.
  * Overwrites if a file with the same name already exists.
  * Returns { success: true, fileId } or { success: false, error: string }
  */

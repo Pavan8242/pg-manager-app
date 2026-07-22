@@ -6,9 +6,9 @@
  * Backs up at most once per day — won't run again if already done today.
  *
  * Settings stored in localStorage:
- *   sm_autobackup_enabled   "true" / "false"
- *   sm_autobackup_lastdate  "YYYY-MM-DD"
- *   sm_autobackup_drive     "true" / "false"
+ *   pgm_autobackup_enabled   "true" / "false"
+ *   pgm_autobackup_lastdate  "YYYY-MM-DD"
+ *   pgm_autobackup_drive     "true" / "false"
  */
 
 import { Filesystem, Directory, Encoding } from "@capacitor/filesystem";
@@ -16,9 +16,9 @@ import { DB } from "../db.js";
 import { isGDriveConnected, uploadToDrive } from "./googleDrive.js";
 
 const KEYS = {
-  enabled:  "sm_autobackup_enabled",
-  lastDate: "sm_autobackup_lastdate",
-  drive:    "sm_autobackup_drive",
+  enabled:  "pgm_autobackup_enabled",
+  lastDate: "pgm_autobackup_lastdate",
+  drive:    "pgm_autobackup_drive",
 };
 
 // ─── Settings helpers ─────────────────────────────────────────────────────
@@ -52,7 +52,7 @@ function setLastBackupDate(date) {
 async function saveLocal(filename, jsonString) {
   try {
     await Filesystem.writeFile({
-      path:      "SchoolManagerBackups/" + filename,
+      path:      "PgManagerBackups/" + filename,
       data:      jsonString,
       directory: Directory.Documents,
       encoding:  Encoding.UTF8,
@@ -69,7 +69,7 @@ async function saveLocal(filename, jsonString) {
 async function pruneOldBackups(keepCount = 7) {
   try {
     const result = await Filesystem.readdir({
-      path:      "SchoolManagerBackups",
+      path:      "PgManagerBackups",
       directory: Directory.Documents,
     });
     const files = (result.files || [])
@@ -79,7 +79,7 @@ async function pruneOldBackups(keepCount = 7) {
     const toDelete = files.slice(0, Math.max(0, files.length - keepCount));
     for (const f of toDelete) {
       await Filesystem.deleteFile({
-        path:      "SchoolManagerBackups/" + f.name,
+        path:      "PgManagerBackups/" + f.name,
         directory: Directory.Documents,
       }).catch(() => {}); // ignore individual delete errors
     }
@@ -104,7 +104,7 @@ export async function runAutoBackup() {
   if (getLastBackupDate() === today) return { ran: false, reason: "already_done" };
 
   const json     = JSON.stringify(DB.exportBackup(), null, 2);
-  const filename = `schoolmanager_${today}.json`;
+  const filename = `pgmanager_${today}.json`;
 
   // Run local and drive in parallel
   const localPromise = saveLocal(filename, json);

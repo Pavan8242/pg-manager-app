@@ -1,14 +1,14 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.schoolmanager.app"
+    namespace = "com.pgmanager.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.schoolmanager.app"
+        applicationId "com.pgmanager.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 2
-        versionName "1.1"
+        versionCode 1
+        versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -18,10 +18,10 @@ android {
     }
     signingConfigs {
         release {
-            storeFile file('school-manager-release.jks')
-            storePassword 'schoolmanager2024'
-            keyAlias 'school_manager'
-            keyPassword 'schoolmanager2024'
+            storeFile file('pg-manager-release.jks')
+            storePassword System.getenv("KEYSTORE_PASSWORD") ?: "changeme"
+            keyAlias 'pg_manager'
+            keyPassword System.getenv("KEY_PASSWORD") ?: "changeme"
         }
     }
     buildTypes {

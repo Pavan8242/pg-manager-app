@@ -11,8 +11,8 @@
  *   7. JWT expired → activation screen again
  */
 
-const TOKEN_KEY        = "sm_license_token";
-const INSTALL_DATE_KEY = "sm_install_date";
+const TOKEN_KEY        = "pgm_license_token";
+const INSTALL_DATE_KEY = "pgm_install_date";
 const TRIAL_DAYS       = 15;
 
 // ─── Secure store wrapper ─────────────────────────────────────────────────
@@ -168,7 +168,7 @@ export async function activateLicense(licenseKey, activationUrl) {
 // ─── Device ID ────────────────────────────────────────────────────────────
 
 function getDeviceId() {
-  const key = "sm_device_id";
+  const key = "pgm_device_id";
   let id = secureStore.get(key);
   if (!id) {
     id = "dev_" + Math.random().toString(36).slice(2) + Date.now().toString(36);

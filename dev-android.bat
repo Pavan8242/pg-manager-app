@@ -1,6 +1,6 @@
 @echo off
 echo ==========================================
-echo   School Manager - Switch to DEV mode
+echo   PG Manager - Switch to DEV mode
 echo ==========================================
 echo.
 
@@ -45,7 +45,7 @@ echo.
 echo ==========================================
 echo  Tunnel active! Now:
 echo    1. Run "npm run dev" in a new terminal
-echo    2. Open School Manager app on phone
+echo    2. Open PG Manager app on phone
 echo    3. Live updates work automatically
 echo ==========================================
 echo.

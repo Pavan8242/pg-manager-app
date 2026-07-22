@@ -20,10 +20,10 @@ import { App as CapApp } from "@capacitor/app";
 import { Device } from "@capacitor/device";
 import { REGISTER_TOKEN_URL } from "../constants.js";
 
-const FCM_TOKEN_SENT_KEY     = "sm_fcm_token_sent";
-const FCM_TOKEN_VERSION_KEY  = "sm_fcm_token_version";
-const LICENSE_KEY_STORAGE    = "sm_license_token";
-const DEVICE_ID_KEY          = "sm_device_id";
+const FCM_TOKEN_SENT_KEY     = "pgm_fcm_token_sent";
+const FCM_TOKEN_VERSION_KEY  = "pgm_fcm_token_version";
+const LICENSE_KEY_STORAGE    = "pgm_license_token";
+const DEVICE_ID_KEY          = "pgm_device_id";
 
 // ─── Secure store wrapper ────────────────────────────────────────────────
 const secureStore = {
@@ -55,11 +55,11 @@ export async function registerFCMToken() {
     const appVersion      = await getAppVersion();
     if (lastSentToken === token && lastSentVersion === appVersion) return;
 
-    // Get the license key + school name from stored JWT
+    // Get the license key + property name from stored JWT
     const licenseToken  = secureStore.get(LICENSE_KEY_STORAGE);
     const jwtPayload    = licenseToken ? extractJWTPayload(licenseToken) : null;
-    const licenseKey    = jwtPayload?.licenseKey  || null;
-    const schoolName    = jwtPayload?.schoolName  || null;
+    const licenseKey    = jwtPayload?.licenseKey    || null;
+    const propertyName  = jwtPayload?.propertyName  || null;
 
     // Collect device metadata — no PII, purely technical identifiers
     const deviceId   = getOrCreateDeviceId();
@@ -73,7 +73,7 @@ export async function registerFCMToken() {
       body:    JSON.stringify({
         fcmToken:     token,
         licenseKey,
-        schoolName,
+        propertyName,
         deviceId,
         platform,
         appVersion,

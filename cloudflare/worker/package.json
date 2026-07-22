@@ -1,5 +1,5 @@
 {
-  "name": "school-manager-license-worker",
+  "name": "pg-manager-license-worker",
   "version": "1.0.0",
   "private": true,
   "scripts": {

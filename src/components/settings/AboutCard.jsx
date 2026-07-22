@@ -29,7 +29,7 @@ export function AboutCard() {
     }
     if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
       setStatus("error");
-      setErrorMsg("Email service is not configured. Please email us directly at schoolmanagersupport@gmail.com");
+      setErrorMsg("Email service is not configured. Please email us directly at pgmanagersupport@gmail.com");
       return;
     }
     setStatus("sending");
@@ -65,7 +65,7 @@ export function AboutCard() {
 
   return (
     <div className="card about-card">
-      <div className="about-app-name">School Manager</div>
+      <div className="about-app-name">PG Manager</div>
       <div className="about-version">Version 1.0.0</div>
       <div className="about-tagline">Offline · Secure · Fast</div>
 
@@ -121,9 +121,9 @@ export function AboutCard() {
                   {status === "error" && (
                     <div style={{ marginTop: 6, fontSize: 12 }}>
                       Or email us directly:{" "}
-                      <a href="mailto:schoolmanagersupport@gmail.com"
+                      <a href="mailto:pgmanagersupport@gmail.com"
                         style={{ color: "var(--primary)", textDecoration: "underline" }}>
-                        schoolmanagersupport@gmail.com
+                        pgmanagersupport@gmail.com
                       </a>
                     </div>
                   )}
@@ -140,7 +140,7 @@ export function AboutCard() {
 
       <div className="about-divider" />
       <div className="text-xs text-muted text-center" style={{ lineHeight: 1.6 }}>
-        © 2026 School Manager. All rights reserved.
+      © 2026 PG Manager. All rights reserved.
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-name = "school-manager-license"
+name = "pg-manager-license"
 main = "src/index.js"
 compatibility_date = "2024-01-01"
 
